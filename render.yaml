@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: text-to-voice
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    envVars:
+      - key: GUEST_DAILY_CHARS
+        value: "2000"
+      - key: AZURE_SPEECH_KEY
+        sync: false
+      - key: AZURE_SPEECH_REGION
+        sync: false
