@@ -14,16 +14,19 @@ Two voice modes (auto-selected):
      Use for testing/personal use only. Do NOT sell "unlimited" on this mode.
 """
 import asyncio
+import base64
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
 import time
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs
 
-from aiohttp import ClientSession, web
+from aiohttp import ClientSession, ClientTimeout, web
 
 PORT = int(os.environ.get("PORT", "8000"))
 AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "").strip()
@@ -53,11 +56,18 @@ PAYPAL_IPN_VERIFY_URL = os.environ.get(
     "PAYPAL_IPN_VERIFY_URL", "https://ipnpb.paypal.com/cgi-bin/webscr").strip()
 paypal_payments = []      # verified IPN records (in-memory; move to DB to auto-activate)
 paypal_seen_txn = set()   # txn_id de-duplication (PayPal retries IPN)
-# --- Real email OTP (server-side; code is NEVER returned to the browser) ---
-# Free sending via HTTPS API (Render free blocks SMTP ports 25/465/587):
-#   Brevo (recommended): 300 emails/day free. Set BREVO_API_KEY + OTP_FROM_EMAIL
-#   Resend (alternative): 3,000/month, 100/day free, needs verified domain.
-#   Set RESEND_API_KEY + OTP_FROM_EMAIL.
+# --- Accounts: email OTP signup -> set password -> email/password login ---
+# Real accounts live in Supabase Postgres (accessed only from this server
+# with the service-role key), so the same account works on any device.
+# OTP email is sent through Brevo's HTTPS API because Render free blocks
+# SMTP ports. Secrets below are server-only and are never sent to the page.
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  (database; service role = secret)
+#   BREVO_API_KEY, OTP_FROM_EMAIL            (OTP email; API key = secret)
+#   AUTH_SECRET                              (signs session/setup tokens)
+#   OWNER_EMAILS                             (comma list; owner user list)
+#   GOOGLE_CLIENT_ID                         (public; Continue with Google)
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
 OTP_FROM_EMAIL = os.environ.get("OTP_FROM_EMAIL", "").strip()
@@ -66,47 +76,295 @@ OTP_SECRET = os.environ.get("OTP_SECRET", "").strip()
 OTP_TTL_SECONDS = int(os.environ.get("OTP_TTL_SECONDS", "300"))
 OTP_RESEND_COOLDOWN = int(os.environ.get("OTP_RESEND_COOLDOWN", "30"))
 OTP_MAX_ATTEMPTS = 5
-otp_store = {}          # email -> {hash, expires, attempts, last_sent}
-otp_send_log = defaultdict(list)  # email/ip -> [timestamps] rate limit
+otp_send_log = defaultdict(list)  # email/ip/purpose -> [timestamps] rate limit
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-# --- Sign in with Google (free; Google Identity Services) ---
-# Create a free Web OAuth client in Google Cloud Console and set
-# GOOGLE_CLIENT_ID in Render. The client ID is public (it is sent to the
-# browser); no client secret is needed for this ID-token flow. Add the live
-# origin https://text-to-voice-78om.onrender.com to Authorized JavaScript
-# origins in Google Cloud, or Google will refuse the button (origin_mismatch).
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 AUTH_SECRET = os.environ.get("AUTH_SECRET", "").strip()
+OWNER_EMAILS = {
+    e.strip().lower()
+    for e in os.environ.get("OWNER_EMAILS", "").split(",") if e.strip()
+}
 _EPHEMERAL_SESSION_SECRET = secrets.token_hex(32)
 
-def _otp_secret() -> bytes:
-    # Stable secret from env; fallback derives from API keys so restarts keep
-    # verifying codes sent minutes earlier. Set OTP_SECRET in Render for best practice.
-    raw = OTP_SECRET or BREVO_API_KEY or RESEND_API_KEY or "text-to-voice-otp"
-    return hashlib.sha256(("otp:" + raw).encode()).digest()
 
-def _otp_hash(email: str, code: str) -> str:
-    return hmac.new(_otp_secret(), f"{email}:{code}".encode(), hashlib.sha256).hexdigest()
+class DuplicateAccount(Exception):
+    pass
+
+
+class DatabaseError(Exception):
+    pass
+
+
+def _db_configured() -> bool:
+    return bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
+
 
 def _otp_configured() -> bool:
     return bool(OTP_FROM_EMAIL and (BREVO_API_KEY or RESEND_API_KEY))
 
+
+def _email_auth_configured() -> bool:
+    return _db_configured() and _otp_configured()
+
+
 def _google_configured() -> bool:
     return bool(GOOGLE_CLIENT_ID)
 
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _parse_time(value):
+    if isinstance(value, (int, float)):
+        return float(value)
+    if not value:
+        return 0.0
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+async def _db_request(method: str, table: str, params=None, payload=None):
+    """One Supabase PostgREST call. Service-role key stays on the server."""
+    if not _db_configured():
+        raise DatabaseError("Database is not configured")
+    url = f"{SUPABASE_URL}/rest/v1/{table}"
+    headers = {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Prefer": "return=representation",
+    }
+    try:
+        async with ClientSession(timeout=ClientTimeout(total=15)) as session:
+            async with session.request(
+                method, url, params=params or {}, json=payload, headers=headers
+            ) as r:
+                text = await r.text()
+                if r.status == 409:
+                    raise DuplicateAccount(text[:200])
+                if r.status not in (200, 201, 204):
+                    raise DatabaseError(f"Supabase HTTP {r.status}")
+                if not text:
+                    return []
+                data = json.loads(text)
+                return data if isinstance(data, list) else [data]
+    except (DuplicateAccount, DatabaseError):
+        raise
+    except Exception as e:  # noqa: BLE001 - never leak DB details to browser
+        raise DatabaseError(str(e)[:200]) from e
+
+
+async def _db_get_user(email: str):
+    rows = await _db_request(
+        "GET", "app_users",
+        params={"select": "*", "email": f"eq.{email}", "limit": "1"})
+    return rows[0] if rows else None
+
+
+async def _db_get_user_by_google_sub(sub: str):
+    rows = await _db_request(
+        "GET", "app_users",
+        params={"select": "*", "google_sub": f"eq.{sub}", "limit": "1"})
+    return rows[0] if rows else None
+
+
+async def _db_create_user(payload: dict):
+    rows = await _db_request("POST", "app_users", payload=payload)
+    return rows[0] if rows else payload
+
+
+async def _db_update_user(email: str, payload: dict):
+    payload = dict(payload, updated_at=_now_iso())
+    rows = await _db_request(
+        "PATCH", "app_users",
+        params={"email": f"eq.{email}"}, payload=payload)
+    return rows[0] if rows else None
+
+
+async def _db_save_otp(email: str, purpose: str, code_hash: str) -> dict:
+    # A new code cancels every older unconsumed code for this purpose.
+    await _db_request(
+        "PATCH", "auth_otps",
+        params={"email": f"eq.{email}", "purpose": f"eq.{purpose}",
+                "consumed_at": "is.null"},
+        payload={"consumed_at": _now_iso()})
+    now = time.time()
+    rows = await _db_request("POST", "auth_otps", payload={
+        "email": email,
+        "purpose": purpose,
+        "code_hash": code_hash,
+        "expires_at": datetime.fromtimestamp(
+            now + OTP_TTL_SECONDS, timezone.utc).isoformat(),
+        "attempts": 0,
+        "last_sent_at": datetime.fromtimestamp(now, timezone.utc).isoformat(),
+    })
+    return rows[0] if rows else {}
+
+
+async def _db_get_otp(email: str, purpose: str):
+    rows = await _db_request(
+        "GET", "auth_otps",
+        params={"select": "*", "email": f"eq.{email}",
+                "purpose": f"eq.{purpose}", "consumed_at": "is.null",
+                "order": "created_at.desc", "limit": "1"})
+    return rows[0] if rows else None
+
+
+async def _db_update_otp(otp_id, payload: dict):
+    if otp_id is None:
+        return None
+    rows = await _db_request(
+        "PATCH", "auth_otps", params={"id": f"eq.{otp_id}"}, payload=payload)
+    return rows[0] if rows else None
+
+
+async def _db_list_users():
+    return await _db_request(
+        "GET", "app_users",
+        params={
+            "select": "email,name,provider,plan,plan_until,chars_limit,"
+                      "chars_used_today,created_at,last_login_at",
+            "order": "created_at.desc", "limit": "500"})
+
+
+async def _db_insert_payment(payload: dict):
+    try:
+        rows = await _db_request("POST", "payments", payload=payload)
+        return rows[0] if rows else payload
+    except DuplicateAccount:
+        return None  # same provider transaction already recorded
+
+
+def _otp_secret() -> bytes:
+    raw = OTP_SECRET or AUTH_SECRET or BREVO_API_KEY or RESEND_API_KEY \
+        or _EPHEMERAL_SESSION_SECRET
+    return hashlib.sha256(("otp:" + raw).encode()).digest()
+
+
+def _otp_hash(email: str, purpose: str, code: str) -> str:
+    return hmac.new(
+        _otp_secret(), f"{purpose}:{email}:{code}".encode(),
+        hashlib.sha256).hexdigest()
+
+
 def _session_secret() -> bytes:
-    # AUTH_SECRET (preferred) or OTP_SECRET keeps sessions valid across
-    # restarts. Without either, an ephemeral secret is used: sessions simply
-    # stop verifying after a restart instead of being forgeable from a
-    # known default string.
     raw = AUTH_SECRET or OTP_SECRET or _EPHEMERAL_SESSION_SECRET
     return hashlib.sha256(("session:" + raw).encode()).digest()
 
+
+def _b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _make_signed_token(payload: dict) -> str:
+    body = _b64url(json.dumps(payload, separators=(",", ":")).encode())
+    sig = hmac.new(_session_secret(), body.encode(), hashlib.sha256).hexdigest()
+    return f"{body}.{sig}"
+
+
+def _verify_signed_token(token: str):
+    try:
+        body, sig = str(token or "").rsplit(".", 1)
+    except ValueError:
+        return None
+    expected = hmac.new(
+        _session_secret(), body.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    try:
+        padded = body + "=" * (-len(body) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded.encode()))
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(payload, dict) or float(payload.get("exp") or 0) < time.time():
+        return None
+    return payload
+
+
 def _make_session_token(email: str) -> str:
-    exp = int(time.time()) + 30 * 24 * 3600
-    payload = f"{email}.{exp}"
-    sig = hmac.new(_session_secret(), payload.encode(), hashlib.sha256).hexdigest()
-    return f"{payload}.{sig}"
+    now = int(time.time())
+    return _make_signed_token({
+        "kind": "session", "email": email, "iat": now,
+        "exp": now + 30 * 24 * 3600})
+
+
+def _make_setup_token(email: str, purpose: str) -> str:
+    now = int(time.time())
+    return _make_signed_token({
+        "kind": "password_setup", "email": email, "purpose": purpose,
+        "iat": now, "exp": now + 10 * 60})
+
+
+def _session_email(request: web.Request) -> str:
+    auth = request.headers.get("Authorization", "")
+    token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+    payload = _verify_signed_token(token)
+    if payload and payload.get("kind") == "session":
+        email = str(payload.get("email") or "").strip().lower()
+        return email if EMAIL_RE.match(email) else ""
+    # Accept the pre-database token shape (email.exp.signature) so an
+    # already signed-in Google user is not logged out by this update.
+    parts = token.rsplit(".", 2)
+    if len(parts) == 3:
+        email, exp, sig = parts
+        expected = hmac.new(
+            _session_secret(), f"{email}.{exp}".encode(),
+            hashlib.sha256).hexdigest()
+        if hmac.compare_digest(sig, expected) and float(exp) >= time.time() \
+                and EMAIL_RE.match(email):
+            return email.lower()
+    return ""
+
+
+def _hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(
+        password.encode(), salt=salt, n=16384, r=8, p=1, dklen=32)
+    return "scrypt$16384$8$1${}${}".format(_b64url(salt), _b64url(digest))
+
+
+def _verify_password(password: str, stored: str) -> bool:
+    try:
+        scheme, n, r, p, salt_b64, digest_b64 = str(stored or "").split("$")
+        if scheme != "scrypt":
+            return False
+        salt = base64.urlsafe_b64decode(salt_b64 + "=" * (-len(salt_b64) % 4))
+        expected = base64.urlsafe_b64decode(
+            digest_b64 + "=" * (-len(digest_b64) % 4))
+        digest = hashlib.scrypt(
+            password.encode(), salt=salt, n=int(n), r=int(r), p=int(p),
+            dklen=len(expected))
+    except Exception:  # noqa: BLE001
+        return False
+    return hmac.compare_digest(digest, expected)
+
+
+def _public_user(user: dict) -> dict:
+    """Only safe account fields ever leave the server (never hashes)."""
+    email = str(user.get("email") or "").strip().lower()
+    return {
+        "email": email,
+        "name": str(user.get("name") or email.split("@")[0]).strip(),
+        "picture": str(user.get("picture") or ""),
+        "provider": str(user.get("provider") or "email"),
+        "plan": str(user.get("plan") or "free"),
+        "planUntil": user.get("plan_until"),
+        "charsLimit": user.get("chars_limit"),
+        "charsUsedToday": user.get("chars_used_today"),
+        "isOwner": email in OWNER_EMAILS,
+    }
+
+
+def _auth_success(user: dict, status: int = 200) -> web.Response:
+    public = _public_user(user)
+    return web.json_response(
+        {"ok": True, **public, "user": public,
+         "token": _make_session_token(public["email"])}, status=status)
+
 
 def _verify_google_id_token(credential: str) -> dict:
     """Verify a Google ID token with Google's official library.
@@ -135,35 +393,41 @@ def _verify_google_id_token(credential: str) -> dict:
         "picture": str(claims.get("picture") or ""),
     }
 
-async def _send_otp_email(email: str, code: str) -> None:
+
+async def _send_otp_email(email: str, code: str, purpose: str = "signup") -> None:
+    action = "reset your AI Voice password" if purpose == "reset" \
+        else "create your AI Voice account"
     subject = f"Your AI Voice verification code: {code}"
     text = (f"Your AI Voice verification code is {code}.\n\n"
-            f"It expires in {OTP_TTL_SECONDS // 60} minutes. "
-            "If you did not try to sign in, ignore this email.")
+            f"Use it to {action}. It expires in {OTP_TTL_SECONDS // 60} minutes. "
+            "If you did not ask for this code, ignore this email.")
     html = (f"<p>Your AI Voice verification code is:</p>"
             f"<p style='font-size:32px;font-weight:bold;letter-spacing:6px'>{code}</p>"
-            f"<p>It expires in {OTP_TTL_SECONDS // 60} minutes. "
-            "If you did not try to sign in, ignore this email.</p>")
-    async with ClientSession(timeout=None) as session:
+            f"<p>Use it to {action}. It expires in {OTP_TTL_SECONDS // 60} minutes. "
+            "If you did not ask for this code, ignore this email.</p>")
+    async with ClientSession(timeout=ClientTimeout(total=15)) as session:
         if BREVO_API_KEY:
             async with session.post(
                 "https://api.brevo.com/v3/smtp/email",
-                headers={"api-key": BREVO_API_KEY, "Content-Type": "application/json", "Accept": "application/json"},
+                headers={"api-key": BREVO_API_KEY, "Content-Type": "application/json",
+                         "Accept": "application/json"},
                 json={"sender": {"name": OTP_FROM_NAME, "email": OTP_FROM_EMAIL},
                       "to": [{"email": email}], "subject": subject,
                       "textContent": text, "htmlContent": html},
             ) as r:
                 if r.status not in (200, 201):
-                    raise RuntimeError(f"Brevo HTTP {r.status}: {(await r.text())[:300]}")
+                    raise RuntimeError(f"Brevo HTTP {r.status}")
             return
         async with session.post(
             "https://api.resend.com/emails",
-            headers={"Authorization": f"Bearer {RESEND_API_KEY}", "Content-Type": "application/json"},
+            headers={"Authorization": f"Bearer {RESEND_API_KEY}",
+                     "Content-Type": "application/json"},
             json={"from": f"{OTP_FROM_NAME} <{OTP_FROM_EMAIL}>", "to": [email],
                   "subject": subject, "text": text, "html": html},
         ) as r:
             if r.status not in (200, 201):
-                raise RuntimeError(f"Resend HTTP {r.status}: {(await r.text())[:300]}")
+                raise RuntimeError(f"Resend HTTP {r.status}")
+
 
 def _rate_limited(key: str, limit: int, window: int) -> bool:
     now = time.time()
@@ -174,86 +438,314 @@ def _rate_limited(key: str, limit: int, window: int) -> bool:
     hits.append(now)
     return False
 
-async def handle_otp_send(request: web.Request) -> web.Response:
+
+def _request_ip(request: web.Request) -> str:
+    return request.headers.get(
+        "X-Forwarded-For", request.remote or "?").split(",")[0].strip()
+
+
+async def _json_body(request: web.Request):
     try:
         data = await request.json()
-    except Exception:
+    except Exception:  # noqa: BLE001
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _auth_not_ready() -> web.Response:
+    return web.json_response(
+        {"error": "Email account sign-in is being set up. "
+                  "Please use Continue with Google for now."},
+        status=503)
+
+
+async def handle_otp_send(request: web.Request) -> web.Response:
+    """Signup asks ONLY for email here; password is set after OTP verify.
+    purpose=reset sends the same kind of code for a forgotten password."""
+    data = await _json_body(request)
+    if data is None:
         return web.json_response({"error": "JSON body required"}, status=400)
     email = str(data.get("email") or "").strip().lower()
+    purpose = str(data.get("purpose") or "signup").strip().lower()
+    if purpose not in ("signup", "reset"):
+        return web.json_response({"error": "Unknown code purpose."}, status=400)
     if not EMAIL_RE.match(email):
-        return web.json_response({"error": "Please enter a valid email address."}, status=400)
-    if not _otp_configured():
         return web.json_response(
-            {"error": "Email code sending is not set up yet. Please try again later."},
-            status=503)
-    now = time.time()
-    prev = otp_store.get(email)
-    if prev and now - prev["last_sent"] < OTP_RESEND_COOLDOWN:
-        wait = int(OTP_RESEND_COOLDOWN - (now - prev["last_sent"])) + 1
+            {"error": "Please enter a valid email address."}, status=400)
+    if not _email_auth_configured():
+        return _auth_not_ready()
+    ip = _request_ip(request)
+    if _rate_limited(f"otp-email:{purpose}:{email}", 5, 3600) or \
+            _rate_limited(f"otp-ip:{purpose}:{ip}", 20, 3600):
         return web.json_response(
-            {"error": f"Please wait {wait} seconds before asking for a new code.", "retryAfter": wait},
+            {"error": "Too many codes requested. Please try again after some time."},
             status=429)
-    ip = request.headers.get("X-Forwarded-For", request.remote or "?").split(",")[0].strip()
-    if _rate_limited("email:" + email, 5, 3600) or _rate_limited("ip:" + ip, 20, 3600):
-        return web.json_response(
-            {"error": "Too many codes requested. Please try again after some time."}, status=429)
-    code = f"{secrets.randbelow(900000) + 100000:06d}"
     try:
-        await _send_otp_email(email, code)
-    except Exception as e:  # noqa: BLE001
+        existing = await _db_get_user(email)
+        if purpose == "signup" and existing:
+            return web.json_response({
+                "error": "This email already has an account. "
+                         "Log in with your password, or use Forgot password.",
+                "code": "account_exists"}, status=409)
+        if purpose == "reset" and not existing:
+            # Generic answer: do not reveal whether an email is registered.
+            return web.json_response({
+                "ok": True, "expiresIn": OTP_TTL_SECONDS,
+                "resendAfter": OTP_RESEND_COOLDOWN})
+        prev = await _db_get_otp(email, purpose)
+        if prev:
+            wait = OTP_RESEND_COOLDOWN - (time.time() - _parse_time(
+                prev.get("last_sent_at")))
+            if wait > 0:
+                wait = int(wait) + 1
+                return web.json_response({
+                    "error": f"Please wait {wait} seconds before asking "
+                             "for a new code.",
+                    "retryAfter": wait}, status=429)
+        code = f"{secrets.randbelow(900000) + 100000:06d}"
+        saved = await _db_save_otp(
+            email, purpose, _otp_hash(email, purpose, code))
+        try:
+            await _send_otp_email(email, code, purpose)
+        except Exception:  # noqa: BLE001
+            await _db_update_otp(saved.get("id"), {"consumed_at": _now_iso()})
+            return web.json_response(
+                {"error": "Could not send the code to your email. "
+                          "Please check the email and try again."},
+                status=502)
+    except DatabaseError:
         return web.json_response(
-            {"error": "Could not send the code to your email. Please check the email and try again.",
-             "detail": str(e)[:200]}, status=502)
-    otp_store[email] = {"hash": _otp_hash(email, code), "expires": now + OTP_TTL_SECONDS,
-                        "attempts": 0, "last_sent": now}
-    # Code is only in the email - never in this response.
-    return web.json_response({"ok": True, "expiresIn": OTP_TTL_SECONDS,
-                              "resendAfter": OTP_RESEND_COOLDOWN})
+            {"error": "Account service is busy. Please try again."}, status=502)
+    # Code is only in the email - never in this response or on screen.
+    return web.json_response({
+        "ok": True, "expiresIn": OTP_TTL_SECONDS,
+        "resendAfter": OTP_RESEND_COOLDOWN})
+
 
 async def handle_otp_verify(request: web.Request) -> web.Response:
-    try:
-        data = await request.json()
-    except Exception:
+    data = await _json_body(request)
+    if data is None:
         return web.json_response({"error": "JSON body required"}, status=400)
     email = str(data.get("email") or "").strip().lower()
+    purpose = str(data.get("purpose") or "signup").strip().lower()
     code = re.sub(r"\D", "", str(data.get("code") or ""))
-    if not EMAIL_RE.match(email) or len(code) != 6:
-        return web.json_response({"error": "Please enter all 6 digits of the code."}, status=400)
-    rec = otp_store.get(email)
-    if not rec:
+    if purpose not in ("signup", "reset") or not EMAIL_RE.match(email) \
+            or len(code) != 6:
         return web.json_response(
-            {"error": "This code is no longer valid. Tap Resend code for a new one."}, status=400)
-    if time.time() > rec["expires"]:
-        otp_store.pop(email, None)
-        return web.json_response(
-            {"error": "This code has expired. Tap Resend code for a new one."}, status=400)
-    if not hmac.compare_digest(rec["hash"], _otp_hash(email, code)):
-        rec["attempts"] += 1
-        left = OTP_MAX_ATTEMPTS - rec["attempts"]
-        if left <= 0:
-            otp_store.pop(email, None)
+            {"error": "Please enter all 6 digits of the code."}, status=400)
+    if not _email_auth_configured():
+        return _auth_not_ready()
+    try:
+        rec = await _db_get_otp(email, purpose)
+        if not rec:
             return web.json_response(
-                {"error": "Too many wrong tries. Tap Resend code for a new code.", "triesLeft": 0},
-                status=400)
+                {"error": "This code is no longer valid. "
+                          "Tap Resend code for a new one."}, status=400)
+        if time.time() > _parse_time(rec.get("expires_at")):
+            await _db_update_otp(rec.get("id"), {"consumed_at": _now_iso()})
+            return web.json_response(
+                {"error": "This code has expired. "
+                          "Tap Resend code for a new one."}, status=400)
+        if not hmac.compare_digest(
+                str(rec.get("code_hash") or ""),
+                _otp_hash(email, purpose, code)):
+            attempts = int(rec.get("attempts") or 0) + 1
+            left = OTP_MAX_ATTEMPTS - attempts
+            payload = {"attempts": attempts}
+            if left <= 0:
+                payload["consumed_at"] = _now_iso()
+            await _db_update_otp(rec.get("id"), payload)
+            if left <= 0:
+                return web.json_response(
+                    {"error": "Too many wrong tries. "
+                              "Tap Resend code for a new code.",
+                     "triesLeft": 0}, status=400)
+            return web.json_response(
+                {"error": f"Wrong code \u2014 {left} "
+                          f"{'try' if left == 1 else 'tries'} left.",
+                 "triesLeft": left}, status=400)
+        await _db_update_otp(rec.get("id"), {"consumed_at": _now_iso()})
+    except DatabaseError:
         return web.json_response(
-            {"error": f"Wrong code \u2014 {left} {'try' if left == 1 else 'tries'} left.",
-             "triesLeft": left}, status=400)
-    otp_store.pop(email, None)
-    return web.json_response(
-        {"ok": True, "email": email, "token": _make_session_token(email)})
+            {"error": "Account service is busy. Please try again."}, status=502)
+    # Short-lived token only lets this verified email set a password next.
+    return web.json_response({
+        "ok": True, "email": email, "purpose": purpose,
+        "setupToken": _make_setup_token(email, purpose)})
+
+
+async def handle_password_set(request: web.Request) -> web.Response:
+    """After OTP: signup creates the account; reset replaces the password."""
+    data = await _json_body(request)
+    if data is None:
+        return web.json_response({"error": "JSON body required"}, status=400)
+    payload = _verify_signed_token(str(data.get("setupToken") or ""))
+    if not payload or payload.get("kind") != "password_setup":
+        return web.json_response(
+            {"error": "This verification has expired. "
+                      "Ask for a new email code."}, status=401)
+    email = str(payload.get("email") or "").strip().lower()
+    purpose = str(payload.get("purpose") or "")
+    password = str(data.get("password") or "")
+    name = str(data.get("name") or "").strip()[:80]
+    if purpose not in ("signup", "reset") or not EMAIL_RE.match(email):
+        return web.json_response(
+            {"error": "This verification has expired. "
+                      "Ask for a new email code."}, status=401)
+    if len(password) < 8 or len(password) > 128:
+        return web.json_response(
+            {"error": "Password must be at least 8 characters."}, status=400)
+    if not _db_configured():
+        return _auth_not_ready()
+    password_hash = await asyncio.to_thread(_hash_password, password)
+    try:
+        existing = await _db_get_user(email)
+        if purpose == "signup":
+            if existing:
+                return web.json_response({
+                    "error": "This email already has an account. "
+                             "Log in with your password, or use Forgot password.",
+                    "code": "account_exists"}, status=409)
+            user = await _db_create_user({
+                "email": email,
+                "name": name or email.split("@")[0].replace(".", " "),
+                "password_hash": password_hash,
+                "provider": "email",
+                "plan": "free",
+                "last_login_at": _now_iso(),
+            })
+            return _auth_success(user, status=201)
+        if not existing:
+            return web.json_response(
+                {"error": "No account was found for this email."}, status=404)
+        provider = "email+google" if existing.get("google_sub") else "email"
+        user = await _db_update_user(email, {
+            "password_hash": password_hash,
+            "provider": provider,
+            "last_login_at": _now_iso(),
+        }) or dict(existing, password_hash=password_hash, provider=provider)
+        return _auth_success(user)
+    except DuplicateAccount:
+        return web.json_response({
+            "error": "This email already has an account. "
+                     "Log in with your password, or use Forgot password.",
+            "code": "account_exists"}, status=409)
+    except DatabaseError:
+        return web.json_response(
+            {"error": "Account service is busy. Please try again."}, status=502)
+
+
+async def handle_login(request: web.Request) -> web.Response:
+    data = await _json_body(request)
+    if data is None:
+        return web.json_response({"error": "JSON body required"}, status=400)
+    email = str(data.get("email") or "").strip().lower()
+    password = str(data.get("password") or "")
+    if not EMAIL_RE.match(email) or not password:
+        return web.json_response(
+            {"error": "Enter your email and password."}, status=400)
+    if not _db_configured():
+        return _auth_not_ready()
+    ip = _request_ip(request)
+    if _rate_limited("login-email:" + email, 20, 3600) or \
+            _rate_limited("login-ip:" + ip, 60, 3600):
+        return web.json_response(
+            {"error": "Too many login tries. Please try again after some time."},
+            status=429)
+    try:
+        user = await _db_get_user(email)
+    except DatabaseError:
+        return web.json_response(
+            {"error": "Account service is busy. Please try again."}, status=502)
+    if not user or not user.get("password_hash"):
+        # Same message for unknown email / Google-only account / wrong pass.
+        return web.json_response(
+            {"error": "Email or password is not correct. "
+                      "Use Forgot password, or Continue with Google."},
+            status=401)
+    ok = await asyncio.to_thread(
+        _verify_password, password, str(user.get("password_hash") or ""))
+    if not ok:
+        return web.json_response(
+            {"error": "Email or password is not correct."}, status=401)
+    try:
+        user = await _db_update_user(
+            email, {"last_login_at": _now_iso()}) or user
+    except DatabaseError:
+        pass  # login itself already verified; do not block on this stamp
+    return _auth_success(user)
+
+
+async def handle_auth_me(request: web.Request) -> web.Response:
+    email = _session_email(request)
+    if not email:
+        return web.json_response({"error": "Please log in again."}, status=401)
+    if _db_configured():
+        try:
+            user = await _db_get_user(email)
+        except DatabaseError:
+            return web.json_response(
+                {"error": "Account service is busy. Please try again."},
+                status=502)
+        if not user:
+            return web.json_response(
+                {"error": "Please log in again."}, status=401)
+        return _auth_success(user)
+    # Google-only fallback before the database is connected.
+    return _auth_success({"email": email, "provider": "google", "plan": "free"})
+
+
+async def handle_owner_users(request: web.Request) -> web.Response:
+    """Owner-only user/subscription list. No password or OTP hashes."""
+    email = _session_email(request)
+    if not email or email not in OWNER_EMAILS:
+        return web.json_response(
+            {"error": "Log in with the owner email to see users."}, status=403)
+    if not _db_configured():
+        return _auth_not_ready()
+    try:
+        rows = await _db_list_users()
+    except DatabaseError:
+        return web.json_response(
+            {"error": "Account service is busy. Please try again."}, status=502)
+    users = []
+    for row in rows:
+        public = _public_user(row)
+        public.update({
+            "charsUsedToday": row.get("chars_used_today"),
+            "createdAt": row.get("created_at"),
+            "lastLoginAt": row.get("last_login_at"),
+        })
+        users.append(public)
+    # Real database counts only. Rows are capped at 500 by _db_list_users;
+    # "capped" tells the UI not to present the total as exact beyond that.
+    summary = {
+        "totalUsers": len(users),
+        "freeUsers": sum(1 for u in users if u["plan"] == "free"),
+        "starterUsers": sum(1 for u in users if u["plan"] == "starter"),
+        "unlimitedUsers": sum(1 for u in users if u["plan"] == "unlimited"),
+        "paidUsers": sum(1 for u in users if u["plan"] in ("starter", "unlimited")),
+        "capped": len(users) >= 500,
+    }
+    return web.json_response({
+        "ok": True, "users": users, "recentUsers": users[:10],
+        "count": len(users), "summary": summary})
+
 
 async def handle_auth_config(request: web.Request) -> web.Response:
-    """Public login config for the page (client ID is not a secret)."""
+    """Public login config for the page (no secret values)."""
     return web.json_response({
         "googleConfigured": _google_configured(),
         "googleClientId": GOOGLE_CLIENT_ID,
         "otpEmailConfigured": _otp_configured(),
+        "databaseConfigured": _db_configured(),
+        "emailPasswordConfigured": _email_auth_configured(),
     })
 
+
 async def handle_google_auth(request: web.Request) -> web.Response:
-    try:
-        data = await request.json()
-    except Exception:
+    data = await _json_body(request)
+    if data is None:
         return web.json_response({"error": "JSON body required"}, status=400)
     if not _google_configured():
         return web.json_response(
@@ -262,29 +754,55 @@ async def handle_google_auth(request: web.Request) -> web.Response:
     credential = str(data.get("credential") or "").strip()
     if not credential or len(credential) > 8192:
         return web.json_response(
-            {"error": "Google sign-in did not finish. Please try again."}, status=400)
-    ip = request.headers.get("X-Forwarded-For", request.remote or "?").split(",")[0].strip()
-    if _rate_limited("google-ip:" + ip, 30, 3600):
+            {"error": "Google sign-in did not finish. Please try again."},
+            status=400)
+    if _rate_limited("google-ip:" + _request_ip(request), 30, 3600):
         return web.json_response(
             {"error": "Too many sign-in tries. Please try again after some time."},
             status=429)
     try:
-        # verify_oauth2_token does a network fetch of Google's keys; keep it
-        # off the event loop.
         user = await asyncio.to_thread(_verify_google_id_token, credential)
-    except Exception:  # noqa: BLE001 - do not leak token details to the browser
+    except Exception:  # noqa: BLE001 - do not leak token details
         return web.json_response(
             {"error": "Google sign-in could not be verified. Please try again."},
             status=401)
-    return web.json_response({
-        "ok": True,
-        "provider": "google",
-        "sub": user["sub"],
-        "email": user["email"],
-        "name": user["name"],
-        "picture": user["picture"],
-        "token": _make_session_token(user["email"]),
-    })
+    account = {
+        "email": user["email"], "name": user["name"],
+        "picture": user["picture"], "provider": "google", "plan": "free",
+    }
+    if _db_configured():
+        try:
+            existing = await _db_get_user(user["email"]) or \
+                await _db_get_user_by_google_sub(user["sub"])
+            if existing:
+                provider = "email+google" if existing.get("password_hash") \
+                    else "google"
+                account = await _db_update_user(existing["email"], {
+                    "name": user["name"], "picture": user["picture"],
+                    "google_sub": user["sub"], "provider": provider,
+                    "last_login_at": _now_iso(),
+                }) or dict(existing, **account, provider=provider)
+            else:
+                account = await _db_create_user({
+                    "email": user["email"], "name": user["name"],
+                    "picture": user["picture"], "google_sub": user["sub"],
+                    "provider": "google", "plan": "free",
+                    "last_login_at": _now_iso(),
+                })
+        except DuplicateAccount:
+            # Race with another first login: read the row that won.
+            try:
+                account = await _db_get_user(user["email"]) or account
+            except DatabaseError:
+                pass
+        except DatabaseError:
+            return web.json_response(
+                {"error": "Account service is busy. Please try again."},
+                status=502)
+    response = _auth_success(account)
+    return response
+
+
 
 GUEST_DAILY_CHARS = int(os.environ.get("GUEST_DAILY_CHARS", "20000"))
 MAX_CHARS_PER_REQUEST = int(os.environ.get("MAX_CHARS_PER_REQUEST", "3000"))
@@ -449,6 +967,8 @@ async def handle_health(request: web.Request) -> web.Response:
             "mode": "azure-official" if (AZURE_KEY and AZURE_REGION) else "edge-test-unofficial",
             "voices": list(VOICES.keys()),
             "otpEmailConfigured": _otp_configured(),
+            "databaseConfigured": _db_configured(),
+            "emailPasswordConfigured": _email_auth_configured(),
             "googleConfigured": _google_configured(),
             "paypal": {"email": PAYPAL_EMAIL, "currency": "USD",
                        "plans": PAYPAL_PLANS,
@@ -533,8 +1053,30 @@ async def handle_paypal_ipn(request: web.Request) -> web.Response:
         "time": int(time.time()),
     }
     paypal_payments.append(record)
-    # TODO (selling): find user by account_email, set plan=record["plan"]
-    # ('starter' = 50,000 chars / 'unlimited') in DB.
+    if _db_configured():
+        try:
+            account_email = str(record["account_email"] or "").strip().lower()
+            buyer = await _db_get_user(account_email) if account_email else None
+            await _db_insert_payment({
+                "user_id": buyer.get("id") if buyer else None,
+                "provider": "paypal",
+                "provider_txn_id": txn_id or None,
+                "buyer_email": record["buyer_email"],
+                "account_email": account_email,
+                "amount_usd": record["amount_usd"],
+                "plan": record["plan"],
+                "status": "completed",
+            })
+            if buyer:
+                await _db_update_user(account_email, {
+                    "plan": record["plan"],
+                    "chars_limit": record["chars"],
+                    "plan_until": (datetime.now(timezone.utc) +
+                                   timedelta(days=30)).isoformat(),
+                })
+        except DatabaseError as e:
+            print("PayPal DB activation failed:", e)
+            return web.Response(status=500, text="db failed")  # PayPal retries
     print("PayPal payment verified:", record)
     return web.Response(status=200, text="ok")
 
@@ -569,7 +1111,10 @@ service that creates the audio, only so your voice can be generated.</li>
 shares your name, email address and profile picture with us so we can sign
 you in and show your account. We do not receive your Google password.</li>
 <li><strong>Email sign-in:</strong> your email address is used to send a
-verification code and to identify your account.</li>
+verification code and to identify your account. Your account email, name,
+plan and a secure scrambled form of your password (never the password
+itself) are stored in our database so the same account works on another
+device.</li>
 <li><strong>Payments:</strong> PayPal and UPI apps handle your payment
 details themselves. We do not receive your card number or UPI PIN. We may
 see the payment amount, transaction ID and the email you paid from, so your
@@ -638,7 +1183,7 @@ async def handle_index(request: web.Request) -> web.FileResponse:
     return web.FileResponse(os.path.join(os.path.dirname(__file__), "public", "index.html"))
 
 
-def main() -> None:
+def create_app() -> web.Application:
     app = web.Application()
     app.router.add_get("/", handle_index)
     app.router.add_get("/privacy", handle_privacy)
@@ -649,11 +1194,19 @@ def main() -> None:
     app.router.add_post("/api/tts", handle_tts)
     app.router.add_get("/api/auth/config", handle_auth_config)
     app.router.add_post("/api/auth/google", handle_google_auth)
+    app.router.add_post("/api/auth/login", handle_login)
+    app.router.add_get("/api/auth/me", handle_auth_me)
     app.router.add_post("/api/auth/otp/send", handle_otp_send)
     app.router.add_post("/api/auth/otp/verify", handle_otp_verify)
+    app.router.add_post("/api/auth/password/set", handle_password_set)
+    app.router.add_get("/api/owner/users", handle_owner_users)
     app.router.add_post("/api/payment/webhook", handle_razorpay_webhook)
     app.router.add_post("/api/payment/paypal/ipn", handle_paypal_ipn)
-    web.run_app(app, host="0.0.0.0", port=PORT)
+    return app
+
+
+def main() -> None:
+    web.run_app(create_app(), host="0.0.0.0", port=PORT)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,10 @@ services:
         sync: false
       - key: AZURE_SPEECH_REGION
         sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       - key: BREVO_API_KEY
         sync: false
       - key: OTP_FROM_EMAIL
@@ -21,6 +25,8 @@ services:
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: AUTH_SECRET
+        sync: false
+      - key: OWNER_EMAILS
         sync: false
       - key: PAYPAL_EMAIL
         value: "mdsalium82@gmail.com"

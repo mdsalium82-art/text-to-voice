@@ -1,33 +1,88 @@
--- User / plan / payment tables for Supabase (Postgres) free project.
--- Login itself: use Supabase Auth (email + password, Google login optional).
--- Passwords are NEVER stored in these tables; Supabase Auth handles them.
+-- AI Voice accounts / OTP / plan / payment tables for Supabase Postgres.
+-- Run this once in Supabase -> SQL Editor.
+--
+-- Account flow (SANTO's decision, 2026-12-21):
+--   Sign up: email -> 6-digit OTP by email -> user sets a password.
+--   Later login: email + password. Forgot password: OTP -> new password.
+--   Continue with Google also creates/links the same app_users row.
+-- Passwords are stored ONLY as salted scrypt hashes made by server.py.
+-- OTP codes are stored ONLY as HMAC hashes. Plain passwords/codes: never.
+-- The browser never talks to these tables. Only server.py does, with the
+-- Supabase service-role key kept in Render environment variables.
 
-create table if not exists profiles (
-  id uuid primary key,                 -- Supabase Auth user id
-  email text not null,
-  plan text not null default 'free',   -- free | unlimited
-  plan_until timestamptz,              -- unlimited expiry date
+create extension if not exists pgcrypto;
+
+create table if not exists app_users (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,            -- always saved lower-case by server
+  name text,
+  picture text,
+  password_hash text,                    -- scrypt hash; null = Google-only
+  google_sub text unique,                -- Google account id, if linked
+  provider text not null default 'email',-- email | google | email+google
+  plan text not null default 'free',     -- free | starter | unlimited
+  plan_until timestamptz,                -- paid plan expiry (30 days)
+  chars_limit int,                       -- 50000 starter; null free/unlimited
   chars_used_today int not null default 0,
   usage_date date not null default current_date,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  last_login_at timestamptz,
+  constraint app_users_email_lower check (email = lower(email)),
+  constraint app_users_plan_check
+    check (plan in ('free', 'starter', 'unlimited'))
 );
+
+create table if not exists auth_otps (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  purpose text not null,                 -- signup | reset
+  code_hash text not null,               -- HMAC hash only, never the code
+  expires_at timestamptz not null,       -- 5 minutes after sending
+  attempts int not null default 0,       -- max 5 wrong tries
+  last_sent_at timestamptz not null default now(),
+  consumed_at timestamptz,               -- set when used/expired/replaced
+  created_at timestamptz not null default now(),
+  constraint auth_otps_purpose_check check (purpose in ('signup', 'reset'))
+);
+
+create index if not exists auth_otps_lookup_idx
+  on auth_otps (email, purpose, created_at desc)
+  where consumed_at is null;
 
 create table if not exists payments (
   id bigint generated always as identity primary key,
-  user_id uuid references profiles(id),
+  user_id uuid references app_users(id) on delete set null,
+  provider text not null default 'paypal', -- paypal | upi | razorpay
+  provider_txn_id text unique,           -- PayPal txn_id / UPI UTR
+  buyer_email text,
+  account_email text,                    -- AI Voice login email that paid
   razorpay_payment_id text unique,
   razorpay_order_id text,
-  amount_paise int not null,           -- 9900 = Rs 99
-  status text not null,                -- captured | failed | refunded
+  amount_paise int,                      -- UPI/Razorpay amount in paise
+  amount_usd numeric(10,2),              -- PayPal: 10.00 starter / 20.00 unlimited
+  amount_inr numeric(10,2),              -- UPI: 800 starter / 1500 unlimited
+  plan text,                             -- starter | unlimited
+  status text not null,                  -- completed | captured | failed | refunded
   created_at timestamptz not null default now()
 );
 
 create table if not exists creations (
   id bigint generated always as identity primary key,
-  user_id uuid references profiles(id),
+  user_id uuid references app_users(id) on delete cascade,
   voice text not null,
   chars int not null,
   created_at timestamptz not null default now()
 );
--- Audio files: keep in Supabase Storage (1 GB free) only if you want
--- "My Creations" playback later; otherwise let users download MP3 directly.
+-- My Voice / History audio still lives in the user's browser (IndexedDB).
+-- This table is only the foundation if server-side history is added later.
+
+-- Lock the tables down: no browser/anon access at all. The server's
+-- service-role key bypasses RLS; anon/authenticated keys get nothing.
+alter table app_users enable row level security;
+alter table auth_otps enable row level security;
+alter table payments enable row level security;
+alter table creations enable row level security;
+
+revoke all on app_users, auth_otps, payments, creations from anon;
+revoke all on app_users, auth_otps, payments, creations from authenticated;
