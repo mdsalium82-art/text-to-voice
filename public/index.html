@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-build" content="2026-12-21-dashboard-ui1">
+<meta name="app-build" content="2026-12-21-delete-fix1">
 <meta name="color-scheme" content="light dark">
 <script>
   // Start in the phone/computer's own mode; Settings can switch it after that.
@@ -1059,7 +1059,7 @@
       </div>
 
       <label class="lbl" for="guestText">Try your own line</label>
-      <textarea id="guestText" lang="en" maxlength="200">Hello! You can listen to voices here for free, without logging in.</textarea>
+      <textarea id="guestText" lang="en" maxlength="200" placeholder="Hello! You can listen to voices here for free, without logging in."></textarea>
       <div class="row">
         <span id="guestCount"></span>
         <span id="guestLeft"></span>
@@ -1508,7 +1508,7 @@
 
     <div class="text-box-wrap">
       <label class="lbl" for="text" id="textLbl">Enter your text here</label>
-      <textarea id="text" lang="en" placeholder="Enter your text here..."></textarea>
+      <textarea id="text" lang="en" placeholder="In a village there lived a clever fox. Every day he walked past the chicken farm and wondered, how will I catch a chicken today? One day he fell into a big trap. Everyone in the village laughed and said, cleverness does not always work."></textarea>
       <div class="row">
         <button type="button" class="clear-text" id="clearText">Clear text</button>
         <span id="count">0 / 1,500</span>
@@ -1895,10 +1895,11 @@
     ]
   };
   var LANG_NAMES = { en: "English", bn: "Bangla", hi: "Hindi" };
-  function previewText(voice){
-    if (lang === "en")
+  function previewText(voice, lg){
+    lg = lg || lang;
+    if (lg === "en")
       return "Hello! I am " + voice.name + ". I will read your text just like this.";
-    if (lang === "hi"){
+    if (lg === "hi"){
       return voice.gender === "female"
         ? "नमस्ते! मैं " + voice.hiName + " हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगी।"
         : "नमस्ते! मैं " + voice.hiName + " हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगा।";
@@ -1920,7 +1921,7 @@
     if (samplePromises[key]) return samplePromises[key];
     samplePromises[key] = fetch("/api/sample?lang=" + encodeURIComponent(lg) +
         "&voice=" + encodeURIComponent(voice.name) +
-        "&v=" + (lg === "bn" ? "2" : "1"),
+        "&v=3",
         { cache: "force-cache" })
       .then(function(r){
         if (!r.ok) throw new Error("sample " + r.status);
@@ -3174,6 +3175,7 @@
   historyAudio.preload = "auto";
   var historyPlayingId = null, historyObjectUrl = null;
   var historyDbPromise = null;
+  var deletedHistoryIds = {};  // stops a late duration/favorite save resurrecting a deleted voice
 
   function historyOwner(){
     return currentUser && currentUser.email
@@ -3217,16 +3219,62 @@
     });
   }
   function historyPut(record){
+    if (record && deletedHistoryIds[record.id])
+      return Promise.reject(new Error("voice deleted"));
     return historyTx("readwrite", function(store){ return store.put(record); });
   }
   function historyDelete(id){
     return historyTx("readwrite", function(store){ return store.delete(id); });
   }
+  function historyDeleteAll(){
+    var owner = historyOwner();
+    if (!owner) return Promise.resolve();
+    // One transaction for the whole owner: Delete All either removes
+    // every saved voice of this user or none of them.
+    return historyTx("readwrite", function(store){
+      var req = store.index("owner").openCursor(owner);
+      req.onsuccess = function(){
+        var cursor = req.result;
+        if (cursor){ cursor.delete(); cursor.continue(); }
+      };
+      return req;
+    });
+  }
   function historyStatus(msg, isErr){
-    var el = $("historyStatus");
-    if (!el) return;
-    el.textContent = msg || "";
-    el.className = "history-status" + (isErr ? " err" : "");
+    ["historyStatus", "favoriteStatus"].forEach(function(id){
+      var el = $(id);
+      if (!el) return;
+      el.textContent = msg || "";
+      el.className = "history-status" + (isErr ? " err" : "");
+    });
+  }
+  // In-page two-tap confirm: window.confirm is silently blocked in some
+  // phone/embedded browsers, which made Delete look completely dead.
+  function armDeleteButton(btn, confirmLabel, action){
+    if (!btn){ action(); return; }
+    if (btn.getAttribute("data-confirming") === "1"){
+      btn.removeAttribute("data-confirming");
+      if (btn._confirmTimer) clearTimeout(btn._confirmTimer);
+      action();
+      return;
+    }
+    var original = btn.textContent;
+    btn.setAttribute("data-confirming", "1");
+    btn.textContent = confirmLabel;
+    btn._confirmTimer = setTimeout(function(){
+      btn.removeAttribute("data-confirming");
+      btn.textContent = original;
+    }, 4000);
+  }
+  function removeHistoryFromViews(id){
+    document.querySelectorAll("[data-history-id]").forEach(function(item){
+      if (item.getAttribute("data-history-id") === id) item.remove();
+    });
+    var remaining = document.querySelectorAll("#creationList .creation").length;
+    if ($("historyCount"))
+      $("historyCount").textContent = remaining
+        ? remaining + (remaining === 1 ? " saved voice" : " saved voices") : "";
+    if ($("historyClearAll")) $("historyClearAll").hidden = !remaining;
   }
   function stopHistoryAudio(){
     historyAudio.pause();
@@ -3355,15 +3403,23 @@
       historyStatus("Could not update Favorites. Please try again.", true);
     });
   }
-  function deleteHistoryRecord(rec){
-    if (!window.confirm("Delete this saved voice? This cannot be undone."))
-      return;
-    if (historyPlayingId === rec.id) stopHistoryAudio();
-    historyDelete(rec.id).then(function(){
-      historyStatus("Deleted ✅");
-      refreshHistoryViews();
-    }).catch(function(){
-      historyStatus("Could not delete this voice. Please try again.", true);
+  function deleteHistoryRecord(rec, btn){
+    armDeleteButton(btn, "Confirm Delete?", function(){
+      if (historyPlayingId === rec.id) stopHistoryAudio();
+      deletedHistoryIds[rec.id] = true;
+      removeHistoryFromViews(rec.id);  // My Creations + Generated + Favorites at once
+      historyDelete(rec.id).then(function(){
+        return historyAll();
+      }).then(function(rows){
+        if (rows.some(function(row){ return row.id === rec.id; }))
+          throw new Error("still saved");
+        historyStatus("Deleted ✅");
+        refreshHistoryViews();
+      }).catch(function(){
+        delete deletedHistoryIds[rec.id];
+        historyStatus("Could not delete this voice. Please try again.", true);
+        refreshHistoryViews();
+      });
     });
   }
   function buildHistoryItem(rec, compact){
@@ -3453,7 +3509,7 @@
       });
       var del = document.createElement("button");
       del.type = "button"; del.className = "cdel"; del.textContent = "Delete";
-      del.addEventListener("click", function(){ deleteHistoryRecord(rec); });
+      del.addEventListener("click", function(){ deleteHistoryRecord(rec, del); });
       actions.appendChild(fav); actions.appendChild(dl); actions.appendChild(del);
       item.appendChild(actions);
       return item;
@@ -3508,8 +3564,8 @@
     menuDelete.type = "button"; menuDelete.className = "menu-delete";
     menuDelete.textContent = "Delete";
     menuDelete.addEventListener("click", function(){
-      menu.hidden = true;
-      deleteHistoryRecord(rec);
+      // Keep the menu open for the Confirm Delete? second tap.
+      deleteHistoryRecord(rec, menuDelete);
     });
     menu.appendChild(menuFav);
     menu.appendChild(menuDownload);
@@ -3615,19 +3671,30 @@
   }
 
   $("historyClearAll").addEventListener("click", function(){
-    if (!window.confirm("Delete ALL your saved voices? This cannot be undone.")) return;
-    stopHistoryAudio();
-    historyAll().then(function(rows){
-      var seq = Promise.resolve();
-      rows.forEach(function(rec){
-        seq = seq.then(function(){ return historyDelete(rec.id); });
+    var btn = $("historyClearAll");
+    armDeleteButton(btn, "Confirm Delete All?", function(){
+      stopHistoryAudio();
+      var marked = [];
+      historyAll().then(function(rows){
+        marked = rows.map(function(rec){ return rec.id; });
+        marked.forEach(function(id){
+          deletedHistoryIds[id] = true;
+          removeHistoryFromViews(id);
+        });
+        return historyDeleteAll();
+      }).then(function(){
+        return historyAll();
+      }).then(function(rows){
+        if (rows.length) throw new Error("still saved");
+        btn.textContent = "Delete All";
+        historyStatus("All saved voices deleted ✅");
+        refreshHistoryViews();
+      }).catch(function(){
+        marked.forEach(function(id){ delete deletedHistoryIds[id]; });
+        btn.textContent = "Delete All";
+        historyStatus("Could not delete all voices. Please try again.", true);
+        refreshHistoryViews();
       });
-      return seq;
-    }).then(function(){
-      historyStatus("All saved voices deleted ✅");
-      refreshHistoryViews();
-    }).catch(function(){
-      historyStatus("Could not delete all voices. Please try again.", true);
     });
   });
 
@@ -4193,10 +4260,10 @@
       browserVoice.localService === false &&
       genderOfVoiceName(browserVoice.name + " " + (browserVoice.voiceURI || "")) !== "male";
   }
-  function speakLocalPreview(key, voice, browserVoice){
+  function speakLocalPreview(key, voice, browserVoice, lg){
     var gen = ++previewLocalGen;
     speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(normalizeText(previewText(voice), lang));
+    var u = new SpeechSynthesisUtterance(normalizeText(previewText(voice, lg), lg || lang));
     u.voice = browserVoice;
     u.lang = browserVoice.lang;
     var p = localProsody(voice, browserVoice, null);
@@ -4284,7 +4351,7 @@
         if (gen !== previewGen) return;
         var browserVoice = getLocalVoice(voice);
         if (browserVoice && !maleNeedsGoogleAudio(voice, browserVoice)){
-          speakLocalPreview(key, voice, browserVoice); return;
+          speakLocalPreview(key, voice, browserVoice, lg); return;
         }
         previewLoadingKey = null;
         playPreview(key, googleUrl(normalizeText(text, lg)), voice);
@@ -4383,7 +4450,11 @@
   }
   function setLang(l){
     var curText = textEl.value.trim();
-    if (curText === SAMPLES[lang].trim()) textEl.value = SAMPLES[l];
+    var wasSample = Object.keys(SAMPLES).some(function(k){
+      return curText === SAMPLES[k].trim();
+    });
+    if (wasSample) textEl.value = "";
+    textEl.placeholder = SAMPLES[l];
     lang = l;
     voiceIndex = 0;
     gender = currentVoice().gender;
@@ -6098,7 +6169,7 @@
   // current textarea — never the cached artist sample). Returns false
   // when it could not start (empty / too long / free listens finished).
   function startGuestCustom(){
-    var raw = guestTextEl.value.trim();
+    var raw = guestTextEl.value.trim() || GUEST_SAMPLES[guestLang];
     if (!raw){ guestStatus("Type a short line first, then press Listen Free.", "err"); guestTextEl.focus(); return false; }
     if (raw.length > GUEST_CHARS){
       guestStatus("Without login you can listen to " + GUEST_CHARS +
@@ -6153,8 +6224,11 @@
   }
   function setGuestLang(l){
     var cur = guestTextEl.value.trim();
-    if (cur === GUEST_SAMPLES[guestLang].trim() || cur === "")
-      guestTextEl.value = GUEST_SAMPLES[l];
+    var wasSample = Object.keys(GUEST_SAMPLES).some(function(k){
+      return cur === GUEST_SAMPLES[k].trim();
+    });
+    if (wasSample) guestTextEl.value = "";
+    guestTextEl.placeholder = GUEST_SAMPLES[l];
     guestLang = l;
     guestVoiceIndex = 0;
     stopGuest();
