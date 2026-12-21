@@ -196,6 +196,8 @@
     border-radius:999px;background:var(--black);color:var(--bg);font-size:18px;font-weight:700;
     text-decoration:none;margin:4px 0 18px}
   .upi-btn.disabled{opacity:.45;pointer-events:none}
+  .upi-id-note{font-size:14px;color:var(--muted);margin:2px auto 8px;word-break:break-all}
+  .price-card .qr-box{width:190px;height:190px}
   .paypal-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;
     padding:12px 34px;border:0;border-radius:999px;cursor:pointer;
     background:linear-gradient(135deg,#0070ba,#003087);color:#fff;
@@ -681,6 +683,10 @@
             <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $10 with PayPal</span>
           </button>
         </form>
+        <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
+        <div class="qr-box" id="homeQrStarter">The UPI scanner will appear here</div>
+        <p class="upi-id-note" id="homeUpiIdStarter"></p>
+        <a class="upi-btn disabled" id="homeUpiBtnStarter" href="#">Pay with UPI App</a>
       </div>
       <div class="price-card pro">
         <h3>Unlimited Plan</h3>
@@ -707,6 +713,10 @@
             <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $20 with PayPal</span>
           </button>
         </form>
+        <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
+        <div class="qr-box" id="homeQrUnlimited">The UPI scanner will appear here</div>
+        <p class="upi-id-note" id="homeUpiIdUnlimited"></p>
+        <a class="upi-btn disabled" id="homeUpiBtnUnlimited" href="#">Pay with UPI App</a>
       </div>
     </div>
 
@@ -866,8 +876,9 @@
             <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $10 with PayPal</span>
           </button>
         </form>
-        <div class="pay-divider">or pay by UPI scanner (India)</div>
+        <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
         <div class="qr-box" id="qrBoxStarter">The UPI scanner will appear here</div>
+        <p class="upi-id-note" id="upiIdStarter"></p>
         <a class="upi-btn disabled" id="upiBtnStarter" href="#">Pay with UPI App</a>
       </div>
       <div class="pay-plan pro">
@@ -890,8 +901,9 @@
             <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $20 with PayPal</span>
           </button>
         </form>
-        <div class="pay-divider">or pay by UPI scanner (India)</div>
+        <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
         <div class="qr-box" id="qrBoxUnlimited">The UPI scanner will appear here</div>
+        <p class="upi-id-note" id="upiIdUnlimited"></p>
         <a class="upi-btn disabled" id="upiBtnUnlimited" href="#">Pay with UPI App</a>
       </div>
     </div>
@@ -1101,16 +1113,20 @@
   "use strict";
 
   // ===== Plan settings (seller edits these) =====
-  var UPI_ID = "";            // Add your UPI ID to activate the scanner, e.g. name@okhdfcbank
-  var UPI_NAME = "Text to Voice";
+  var UPI_ID = "mdsalium8-1@okaxis";  // Seller Google Pay UPI ID (from his QR image)
+  var UPI_NAME = "MD SALIM";
   var PAYPAL_EMAIL = "mdsalium82@gmail.com";  // PayPal payments go to this account
   // Paid plans (USD, charged by PayPal on both plans):
   var STARTER_PRICE_USD = 10;    // 50,000 characters plan
   var UNLIMITED_PRICE_USD = 20;  // Unlimited plan
   var STARTER_CHARS = 50000;     // Characters included in the $10 plan
   // PayPal India cannot receive INR / domestic payments (international
-  // buyers only); Indian buyers use the UPI scanner at about this rate.
-  var INR_PER_USD = 82.5;
+  // buyers only); Indian buyers use the UPI scanner at these fixed prices.
+  var STARTER_PRICE_INR = 800;    // 50,000 characters plan (UPI)
+  var UNLIMITED_PRICE_INR = 1500; // Unlimited plan (UPI)
+  function planPriceInr(plan){
+    return plan === "unlimited" ? UNLIMITED_PRICE_INR : STARTER_PRICE_INR;
+  }
   function planPriceUsd(plan){
     return plan === "unlimited" ? UNLIMITED_PRICE_USD : STARTER_PRICE_USD;
   }
@@ -1331,24 +1347,27 @@
       form.querySelector(".paypal-btn-text").textContent =
         "Pay $" + planPriceUsd(plan) + " with PayPal";
     });
-    // UPI scanner per plan (amount shown as about ₹ at INR_PER_USD).
-    [["starter", "qrBoxStarter", "upiBtnStarter"],
-     ["unlimited", "qrBoxUnlimited", "upiBtnUnlimited"]].forEach(function(cfg){
-      var plan = cfg[0], qrBox = $(cfg[1]), upiBtn = $(cfg[2]);
+    // UPI scanner per plan (fixed ₹800 / ₹1,500).
+    [["starter", "qrBoxStarter", "upiBtnStarter", "upiIdStarter"],
+     ["unlimited", "qrBoxUnlimited", "upiBtnUnlimited", "upiIdUnlimited"],
+     ["starter", "homeQrStarter", "homeUpiBtnStarter", "homeUpiIdStarter"],
+     ["unlimited", "homeQrUnlimited", "homeUpiBtnUnlimited", "homeUpiIdUnlimited"]].forEach(function(cfg){
+      var plan = cfg[0], qrBox = $(cfg[1]), upiBtn = $(cfg[2]), upiNote = $(cfg[3]);
       if (!qrBox || !upiBtn) return;
-      var inr = Math.round(planPriceUsd(plan) * INR_PER_USD);
+      var inr = planPriceInr(plan);
       if (!UPI_ID){
         qrBox.textContent = "Scanner not active yet — add a UPI ID in the Owner Dashboard and the QR will appear here.";
         upiBtn.href = "#";
-        upiBtn.textContent = "Pay with UPI App (about ₹" + inr.toLocaleString("en-IN") + ")";
+        upiBtn.textContent = "Pay with UPI App (₹" + inr.toLocaleString("en-IN") + ")";
         upiBtn.classList.add("disabled");
         return;
       }
       var upiUrl = "upi://pay?pa=" + encodeURIComponent(UPI_ID) +
         "&pn=" + encodeURIComponent(UPI_NAME) +
         "&am=" + inr + "&cu=INR&tn=" + encodeURIComponent(planItemName(plan));
+      if (upiNote) upiNote.textContent = "Google Pay / UPI ID: " + UPI_ID + " (" + UPI_NAME + ")";
       upiBtn.href = upiUrl;
-      upiBtn.textContent = "Pay with UPI App (about ₹" + inr.toLocaleString("en-IN") + ")";
+      upiBtn.textContent = "Pay with UPI App (₹" + inr.toLocaleString("en-IN") + ")";
       upiBtn.classList.remove("disabled");
       if (window.QRCode){
         qrBox.textContent = "";
