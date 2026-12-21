@@ -36,7 +36,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 # Bump together with <meta name="app-build"> in public/index.html on every
 # page change: a browser holding an old cached page sees the mismatch via
 # /api/health and reloads itself once onto the new page.
-BUILD_ID = "2026-12-21-history-play1"
+BUILD_ID = "2026-12-21-voices15"
 AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "").strip()
 AZURE_REGION = os.environ.get("AZURE_SPEECH_REGION", "").strip()
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
@@ -1008,16 +1008,19 @@ VOICES = {
     "Aria": "en-US-AriaNeural",           # English female, USA
     "Prabhat": "en-IN-PrabhatNeural",     # English male, India
     "Guy": "en-US-GuyNeural",             # English male, USA
+    "Sonia": "en-GB-SoniaNeural",         # English female, UK
     "Tanisha": "bn-IN-TanishaaNeural",    # Bangla female, India
     "Nabanita": "bn-BD-NabanitaNeural",   # Bangla female, Bangladesh
     "Bashkar": "bn-IN-BashkarNeural",     # Bangla male, India
     "Pradeep": "bn-BD-PradeepNeural",     # Bangla male, Bangladesh
+    "Mou": "bn-IN-TanishaaNeural",        # Bangla female, warm tone (pitch shift)
     "Swara": "hi-IN-SwaraNeural",         # Hindi female
     "Anjali": "hi-IN-SwaraNeural",        # Hindi female, 2nd tone (pitch shift)
     "Madhur": "hi-IN-MadhurNeural",       # Hindi male
     "Arjun": "hi-IN-MadhurNeural",        # Hindi male, 2nd tone (pitch shift)
+    "Kavita": "hi-IN-SwaraNeural",        # Hindi female, warm tone (pitch shift)
 }
-PITCH_SHIFT = {"Anjali": "+8Hz", "Arjun": "-8Hz"}
+PITCH_SHIFT = {"Anjali": "+8Hz", "Arjun": "-8Hz", "Mou": "-8Hz", "Kavita": "-10Hz"}
 
 # Bangla pronunciation: habitual-past -ত, past -ল, future -ব are spoken with -ো
 # (ভাবত -> ভাবতো, বলল -> বললো, শোনাব -> শোনাবো). This mirrors the page's
@@ -1505,7 +1508,7 @@ async def synthesize_emotional(text: str, voice_name: str, lang: str,
 
 # --- Voice-artist samples: fixed text per artist, generated ONCE and cached ---
 # Clicking an artist used to re-synthesize the same sample every time, so the
-# voice arrived 3-4 seconds after the tap. Now each of the 12 samples is made
+# voice arrived 3-4 seconds after the tap. Now each of the 15 samples is made
 # once (warmed up in the background at startup, English first because the home
 # page opens in English), kept in memory, and served with long-lived HTTP
 # cache headers so the browser/CDN also keep it. Only these canonical
@@ -1513,20 +1516,23 @@ async def synthesize_emotional(text: str, voice_name: str, lang: str,
 # endpoint cannot be used as free custom TTS and needs no quota.
 SAMPLE_RATE = "-4%"
 SAMPLE_RATE_BN = "-2%"  # Bangla artists: gentler pace, more natural
-SAMPLE_PITCH_HZ = {"Anjali": 16, "Arjun": -16}  # matches the page's pitchHz
+SAMPLE_PITCH_HZ = {"Anjali": 16, "Arjun": -16, "Mou": 0, "Kavita": 0}  # matches the page's pitchHz
 SAMPLE_TEXTS = {
     ("en", "Neerja"): "Hello! I am Neerja. I will read your text just like this.",
     ("en", "Aria"): "Hello! I am Aria. I will read your text just like this.",
     ("en", "Prabhat"): "Hello! I am Prabhat. I will read your text just like this.",
     ("en", "Guy"): "Hello! I am Guy. I will read your text just like this.",
+    ("en", "Sonia"): "Hello! I am Sonia. I will read your text just like this.",
     ("bn", "Tanisha"): "আসসালামু আলাইকুম! আমি তনিশা। আপনার লেখা আমি এভাবেই পড়ে শোনাব।",
     ("bn", "Nabanita"): "আসসালামু আলাইকুম! আমি নবনীতা। আপনার লেখা আমি এভাবেই পড়ে শোনাব।",
     ("bn", "Bashkar"): "আসসালামু আলাইকুম! আমি ভাস্কর। আপনার লেখা আমি এভাবেই পড়ে শোনাব।",
     ("bn", "Pradeep"): "আসসালামু আলাইকুম! আমি প্রদীপ। আপনার লেখা আমি এভাবেই পড়ে শোনাব।",
+    ("bn", "Mou"): "আসসালামু আলাইকুম! আমি মৌ। আপনার লেখা আমি এভাবেই পড়ে শোনাব।",
     ("hi", "Swara"): "नमस्ते! मैं स्वरा हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगी।",
     ("hi", "Anjali"): "नमस्ते! मैं अंजलि हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगी।",
     ("hi", "Madhur"): "नमस्ते! मैं मधुर हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगा।",
     ("hi", "Arjun"): "नमस्ते! मैं अर्जुन हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगा।",
+    ("hi", "Kavita"): "नमस्ते! मैं कविता हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगी।",
 }
 SAMPLE_ORDER = list(SAMPLE_TEXTS.keys())  # en, then bn, then hi
 _sample_cache = {}    # key -> (audio_bytes, mode, etag)
