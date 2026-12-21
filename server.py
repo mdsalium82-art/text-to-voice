@@ -69,6 +69,15 @@ OTP_MAX_ATTEMPTS = 5
 otp_store = {}          # email -> {hash, expires, attempts, last_sent}
 otp_send_log = defaultdict(list)  # email/ip -> [timestamps] rate limit
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# --- Sign in with Google (free; Google Identity Services) ---
+# Create a free Web OAuth client in Google Cloud Console and set
+# GOOGLE_CLIENT_ID in Render. The client ID is public (it is sent to the
+# browser); no client secret is needed for this ID-token flow. Add the live
+# origin https://text-to-voice-78om.onrender.com to Authorized JavaScript
+# origins in Google Cloud, or Google will refuse the button (origin_mismatch).
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+AUTH_SECRET = os.environ.get("AUTH_SECRET", "").strip()
+_EPHEMERAL_SESSION_SECRET = secrets.token_hex(32)
 
 def _otp_secret() -> bytes:
     # Stable secret from env; fallback derives from API keys so restarts keep
@@ -81,6 +90,50 @@ def _otp_hash(email: str, code: str) -> str:
 
 def _otp_configured() -> bool:
     return bool(OTP_FROM_EMAIL and (BREVO_API_KEY or RESEND_API_KEY))
+
+def _google_configured() -> bool:
+    return bool(GOOGLE_CLIENT_ID)
+
+def _session_secret() -> bytes:
+    # AUTH_SECRET (preferred) or OTP_SECRET keeps sessions valid across
+    # restarts. Without either, an ephemeral secret is used: sessions simply
+    # stop verifying after a restart instead of being forgeable from a
+    # known default string.
+    raw = AUTH_SECRET or OTP_SECRET or _EPHEMERAL_SESSION_SECRET
+    return hashlib.sha256(("session:" + raw).encode()).digest()
+
+def _make_session_token(email: str) -> str:
+    exp = int(time.time()) + 30 * 24 * 3600
+    payload = f"{email}.{exp}"
+    sig = hmac.new(_session_secret(), payload.encode(), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+def _verify_google_id_token(credential: str) -> dict:
+    """Verify a Google ID token with Google's official library.
+
+    This checks the signature against Google's rotating public keys, the
+    audience (must be OUR client ID), the issuer and the expiry. Never trust
+    name/email decoded in the browser without this server-side check.
+    """
+    from google.auth.transport import requests as google_requests
+    from google.oauth2 import id_token as google_id_token
+
+    claims = google_id_token.verify_oauth2_token(
+        credential, google_requests.Request(), GOOGLE_CLIENT_ID)
+    if claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise ValueError("Wrong token issuer")
+    email = str(claims.get("email") or "").strip().lower()
+    email_verified = claims.get("email_verified")
+    if email_verified is not True and str(email_verified).lower() != "true":
+        raise ValueError("Google email is not verified")
+    if not EMAIL_RE.match(email) or not claims.get("sub"):
+        raise ValueError("Google token has no verified email")
+    return {
+        "sub": str(claims["sub"]),
+        "email": email,
+        "name": str(claims.get("name") or email.split("@")[0]).strip(),
+        "picture": str(claims.get("picture") or ""),
+    }
 
 async def _send_otp_email(email: str, code: str) -> None:
     subject = f"Your AI Voice verification code: {code}"
@@ -186,11 +239,52 @@ async def handle_otp_verify(request: web.Request) -> web.Response:
             {"error": f"Wrong code \u2014 {left} {'try' if left == 1 else 'tries'} left.",
              "triesLeft": left}, status=400)
     otp_store.pop(email, None)
-    # Signed session token (email + expiry), verified by signature only.
-    exp = int(time.time()) + 30 * 24 * 3600
-    payload = f"{email}.{exp}"
-    sig = hmac.new(_otp_secret(), payload.encode(), hashlib.sha256).hexdigest()
-    return web.json_response({"ok": True, "email": email, "token": f"{payload}.{sig}"})
+    return web.json_response(
+        {"ok": True, "email": email, "token": _make_session_token(email)})
+
+async def handle_auth_config(request: web.Request) -> web.Response:
+    """Public login config for the page (client ID is not a secret)."""
+    return web.json_response({
+        "googleConfigured": _google_configured(),
+        "googleClientId": GOOGLE_CLIENT_ID,
+        "otpEmailConfigured": _otp_configured(),
+    })
+
+async def handle_google_auth(request: web.Request) -> web.Response:
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "JSON body required"}, status=400)
+    if not _google_configured():
+        return web.json_response(
+            {"error": "Google sign-in is not set up yet. Please use email login."},
+            status=503)
+    credential = str(data.get("credential") or "").strip()
+    if not credential or len(credential) > 8192:
+        return web.json_response(
+            {"error": "Google sign-in did not finish. Please try again."}, status=400)
+    ip = request.headers.get("X-Forwarded-For", request.remote or "?").split(",")[0].strip()
+    if _rate_limited("google-ip:" + ip, 30, 3600):
+        return web.json_response(
+            {"error": "Too many sign-in tries. Please try again after some time."},
+            status=429)
+    try:
+        # verify_oauth2_token does a network fetch of Google's keys; keep it
+        # off the event loop.
+        user = await asyncio.to_thread(_verify_google_id_token, credential)
+    except Exception:  # noqa: BLE001 - do not leak token details to the browser
+        return web.json_response(
+            {"error": "Google sign-in could not be verified. Please try again."},
+            status=401)
+    return web.json_response({
+        "ok": True,
+        "provider": "google",
+        "sub": user["sub"],
+        "email": user["email"],
+        "name": user["name"],
+        "picture": user["picture"],
+        "token": _make_session_token(user["email"]),
+    })
 
 GUEST_DAILY_CHARS = int(os.environ.get("GUEST_DAILY_CHARS", "20000"))
 MAX_CHARS_PER_REQUEST = int(os.environ.get("MAX_CHARS_PER_REQUEST", "3000"))
@@ -355,6 +449,7 @@ async def handle_health(request: web.Request) -> web.Response:
             "mode": "azure-official" if (AZURE_KEY and AZURE_REGION) else "edge-test-unofficial",
             "voices": list(VOICES.keys()),
             "otpEmailConfigured": _otp_configured(),
+            "googleConfigured": _google_configured(),
             "paypal": {"email": PAYPAL_EMAIL, "currency": "USD",
                        "plans": PAYPAL_PLANS,
                        "paymentsRecorded": len(paypal_payments)},
@@ -453,6 +548,8 @@ def main() -> None:
     app.router.add_get("/", handle_index)
     app.router.add_get("/api/health", handle_health)
     app.router.add_post("/api/tts", handle_tts)
+    app.router.add_get("/api/auth/config", handle_auth_config)
+    app.router.add_post("/api/auth/google", handle_google_auth)
     app.router.add_post("/api/auth/otp/send", handle_otp_send)
     app.router.add_post("/api/auth/otp/verify", handle_otp_verify)
     app.router.add_post("/api/payment/webhook", handle_razorpay_webhook)
