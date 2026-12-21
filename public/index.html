@@ -441,6 +441,28 @@
   .quick-actions button:hover{transform:translateY(-2px);border-color:#8b5cf6;
     box-shadow:0 10px 22px rgba(109,40,217,.22)}
   .quick-actions button.primary{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:0}
+  /* Big Generate Voice call-to-action: dashboard home + Owner Dashboard */
+  .generate-cta{display:flex;align-items:center;gap:16px;width:100%;text-align:left;
+    font:inherit;cursor:pointer;border:0;border-radius:22px;color:#fff;
+    background:linear-gradient(135deg,#8b5cf6,#6d28d9);
+    padding:20px 22px;margin-bottom:18px;min-height:84px;
+    box-shadow:0 14px 30px rgba(109,40,217,.32);
+    transition:transform .18s ease,box-shadow .18s ease}
+  .generate-cta:hover{transform:translateY(-2px);box-shadow:0 18px 36px rgba(109,40,217,.40)}
+  .generate-cta:active{transform:scale(.98)}
+  .generate-cta .gc-icon{flex:none;width:54px;height:54px;border-radius:50%;
+    background:rgba(255,255,255,.20);display:flex;align-items:center;justify-content:center}
+  .generate-cta .gc-title{display:block;font-size:24px;font-weight:800;line-height:1.2}
+  .generate-cta .gc-sub{display:block;font-size:15px;line-height:1.45;opacity:.92;margin-top:3px}
+  .generate-cta .gc-arrow{flex:none;margin-left:auto;font-size:28px;font-weight:800}
+  @media (max-width:640px){
+    .generate-cta{padding:18px;min-height:92px}
+    .generate-cta .gc-title{font-size:23px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .generate-cta{transition:none}
+    .generate-cta:hover{transform:none}
+  }
   .owner-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
   .owner-user{display:flex;align-items:center;justify-content:space-between;gap:14px;
     background:var(--card);border:1px solid var(--line);border-radius:16px;
@@ -587,6 +609,12 @@
     .sidebar{position:static;display:grid;grid-template-columns:1fr 1fr;padding:10px;gap:4px}
     .side-profile{grid-column:1/-1}
     .sidebar button{width:100%;margin-bottom:0;font-size:15px;padding:10px 11px;gap:8px}
+    /* Voice Generator first and full-width on mobile, easy to find/tap */
+    .sidebar button[data-dash="generator"]{grid-column:1/-1;min-height:58px;
+      font-size:18px;font-weight:800;justify-content:center;
+      background:var(--indigo-soft);border:2px solid #8b5cf6;color:var(--indigo-dark)}
+    .sidebar button[data-dash="generator"][aria-current="page"]{
+      background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff}
     .nav-links{display:none}
     .owner-grid{grid-template-columns:1fr}
   }
@@ -1056,6 +1084,16 @@
             <h2>AI Voice Generator</h2>
             <p>Convert your text into natural and realistic voice — in English, Bangla and Hindi.</p>
           </div>
+          <button type="button" class="generate-cta" id="generateVoiceCta">
+            <span class="gc-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            </span>
+            <span>
+              <span class="gc-title">Generate Voice</span>
+              <span class="gc-sub">Tap here to create your voice — write text, choose a voice, listen and save MP3.</span>
+            </span>
+            <span class="gc-arrow" aria-hidden="true">→</span>
+          </button>
           <div class="dash-overview" aria-label="Account overview">
             <section class="dash-card welcome">
               <div class="dc-label">Welcome back</div>
@@ -1088,7 +1126,7 @@
             <button type="button" id="openPay">Upgrade Plan</button>
           </div>
 
-  <section class="card" aria-label="Voice generator">
+  <section class="card" id="generatorCard" aria-label="Voice generator">
     <label class="lbl" id="langLbl">Choose language</label>
     <div class="seg" role="group" aria-labelledby="langLbl">
       <button type="button" id="langEn" aria-pressed="true">English</button>
@@ -1169,6 +1207,16 @@
             <h2>Owner Dashboard</h2>
             <p>Users, subscriptions and payment settings — visible only to the owner account.</p>
           </div>
+          <button type="button" class="generate-cta" id="ownerGenerateVoice">
+            <span class="gc-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            </span>
+            <span>
+              <span class="gc-title">Generate Voice</span>
+              <span class="gc-sub">Create your own voice here — your owner account is Unlimited.</span>
+            </span>
+            <span class="gc-arrow" aria-hidden="true">→</span>
+          </button>
           <section class="card" id="ownerGate">
             <div class="field">
               <label for="ownerPin">Owner PIN</label>
@@ -1676,10 +1724,17 @@
       showDash(btn.getAttribute("data-dash"));
     });
   });
-  $("quickGenerate").addEventListener("click", function(){
+  function openGenerator(){
     showDash("generator");
-    setTimeout(function(){ $("text").focus(); }, 80);
-  });
+    setTimeout(function(){
+      var card = $("generatorCard");
+      if (card) card.scrollIntoView({behavior:"smooth", block:"start"});
+      $("text").focus({preventScroll:true});
+    }, 80);
+  }
+  $("quickGenerate").addEventListener("click", openGenerator);
+  $("generateVoiceCta").addEventListener("click", openGenerator);
+  $("ownerGenerateVoice").addEventListener("click", openGenerator);
   $("quickHistory").addEventListener("click", function(){ showDash("creations"); });
   $("quickPlans").addEventListener("click", function(){ showDash("plans"); });
   function finishAuthResponse(d){
@@ -2110,6 +2165,8 @@
     $("dashAccountEmail").textContent = email;
     if (plan === "starter" || plan === "unlimited" || plan === "free")
       currentPlan = plan;
+    // Owner account is Unlimited for own use (server sends this too).
+    if (currentUser.isOwner) currentPlan = "unlimited";
     $("userName").textContent = name;
     if (picture){
       var img = document.createElement("img");
