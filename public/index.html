@@ -364,6 +364,10 @@
   .google-status{min-height:22px;color:var(--muted);font-size:14.5px;line-height:1.5;margin:8px 0 0}
   .google-status.err{color:var(--red);font-weight:600}
   .google-status.ok{color:var(--indigo);font-weight:700}
+  .google-retry{margin:8px auto 0;background:var(--card);border:1.5px solid var(--indigo);
+    color:var(--indigo);border-radius:999px;padding:9px 20px;font:inherit;font-size:15px;
+    font-weight:700;cursor:pointer}
+  .google-retry[hidden]{display:none}
   .auth-divider{display:flex;align-items:center;gap:12px;color:var(--muted);
     font-size:14px;font-weight:600;margin:2px 0 18px}
   .auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -827,7 +831,8 @@
       <p class="sub" id="authSub">Log in to open your dashboard — generate and listen to voices there.</p>
       <div class="google-auth" id="googleAuth">
         <div class="google-btn" id="googleButton" aria-label="Sign in with Google"></div>
-        <p class="google-status" id="googleStatus" role="status" aria-live="polite"></p>
+        <p class="google-status" id="googleStatus" role="status" aria-live="polite">Loading Google sign-in…</p>
+        <button type="button" class="google-retry" id="googleRetry" hidden>Try Google sign-in again</button>
       </div>
       <div class="auth-divider" id="authDivider"><span>or continue with email</span></div>
       <div class="auth-tabs" id="authTabs" role="group" aria-label="Log in or sign up">
@@ -1238,7 +1243,6 @@
 <footer>AI Voice — natural English, Bangla &amp; Hindi voices. Works in all browsers: Chrome, Edge, Firefox and Safari. <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 (function(){
   "use strict";
@@ -1771,48 +1775,148 @@
         setGoogleStatus("Could not reach the server. Check your internet and try again.", "err");
       });
   }
-  function initGoogleSignIn(clientId, triesLeft){
-    if (window.google && google.accounts && google.accounts.id){
-      google.accounts.id.initialize({
-        client_id: clientId,
-        callback: handleGoogleCredential,
-        auto_select: false,
-        cancel_on_tap_outside: true
-      });
-      var wrap = $("googleButton");
-      wrap.innerHTML = "";
-      google.accounts.id.renderButton(wrap, {
-        type: "standard",
-        theme: "outline",
-        size: "large",
-        text: "continue_with",
-        shape: "rectangular",
-        logo_alignment: "left",
-        width: Math.min(360, Math.max(240, wrap.clientWidth || 320))
-      });
-      setGoogleStatus("", "");
-      return;
-    }
-    if (triesLeft > 0){
-      setTimeout(function(){ initGoogleSignIn(clientId, triesLeft - 1); }, 250);
-    } else {
-      setGoogleStatus("Google sign-in could not load. Please use email login below.", "err");
-    }
+  // Slow networks: load the Google script and the client-ID config with
+  // retries + backoff, showing a calm loading note instead of an error.
+  // Only one script load runs at a time; a failed tag is removed before
+  // the next try, and a loaded script is never loaded again.
+  var GOOGLE_RETRY_DELAYS = [1000, 2500, 5000]; // waits between 4 tries
+  var googleScriptPromise = null, googleConfigPromise = null;
+  var googleReady = false, googleLoading = false, googleFailed = false;
+  function googleDelay(ms){
+    return new Promise(function(resolve){ setTimeout(resolve, ms); });
   }
-  fetch("/api/auth/config")
-    .then(function(r){ return r.json(); })
-    .then(function(cfg){
-      if (cfg && cfg.googleConfigured && cfg.googleClientId){
-        initGoogleSignIn(cfg.googleClientId, 40);
-      } else {
-        // Button area stays, but say plainly it is not switched on yet;
-        // email login below keeps working.
-        setGoogleStatus("Google sign-in is being set up — please use email login below for now.", "");
+  function googleApiReady(){
+    return !!(window.google && google.accounts && google.accounts.id);
+  }
+  function loadGoogleScriptOnce(){
+    return new Promise(function(resolve, reject){
+      if (googleApiReady()){ resolve(); return; }
+      var script = document.createElement("script");
+      var settled = false;
+      var timer = setTimeout(function(){ finish(new Error("timeout")); }, 15000);
+      function finish(err){
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        script.onload = script.onerror = null;
+        if (err){
+          if (script.parentNode) script.parentNode.removeChild(script);
+          reject(err);
+        } else {
+          resolve();
+        }
       }
-    })
-    .catch(function(){
-      setGoogleStatus("Google sign-in could not load. Please use email login below.", "err");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.onload = function(){
+        if (googleApiReady()) finish(null);
+        else finish(new Error("google api missing"));
+      };
+      script.onerror = function(){ finish(new Error("script load failed")); };
+      document.head.appendChild(script);
     });
+  }
+  function loadGoogleScript(){
+    if (googleApiReady()) return Promise.resolve();
+    if (googleScriptPromise) return googleScriptPromise;
+    var attempt = function(index){
+      return loadGoogleScriptOnce().catch(function(err){
+        if (index >= GOOGLE_RETRY_DELAYS.length) throw err;
+        return googleDelay(GOOGLE_RETRY_DELAYS[index])
+          .then(function(){ return attempt(index + 1); });
+      });
+    };
+    googleScriptPromise = attempt(0).then(function(){
+      return null;
+    }, function(err){
+      googleScriptPromise = null; // manual retry may start a fresh load
+      throw err;
+    });
+    return googleScriptPromise;
+  }
+  function fetchGoogleConfigOnce(){
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 12000) : null;
+    return fetch("/api/auth/config", ctrl ? {signal: ctrl.signal} : {})
+      .then(function(r){
+        if (timer) clearTimeout(timer);
+        if (!r.ok) throw new Error("config " + r.status);
+        return r.json();
+      }, function(err){
+        if (timer) clearTimeout(timer);
+        throw err;
+      });
+  }
+  function fetchGoogleConfig(){
+    if (googleConfigPromise) return googleConfigPromise;
+    var attempt = function(index){
+      return fetchGoogleConfigOnce().catch(function(err){
+        if (index >= GOOGLE_RETRY_DELAYS.length) throw err;
+        return googleDelay(GOOGLE_RETRY_DELAYS[index])
+          .then(function(){ return attempt(index + 1); });
+      });
+    };
+    googleConfigPromise = attempt(0).then(function(cfg){
+      return cfg;
+    }, function(err){
+      googleConfigPromise = null; // manual retry may fetch again
+      throw err;
+    });
+    return googleConfigPromise;
+  }
+  function renderGoogleButton(clientId){
+    google.accounts.id.initialize({
+      client_id: clientId,
+      callback: handleGoogleCredential,
+      auto_select: false,
+      cancel_on_tap_outside: true
+    });
+    var wrap = $("googleButton");
+    wrap.innerHTML = "";
+    google.accounts.id.renderButton(wrap, {
+      type: "standard",
+      theme: "outline",
+      size: "large",
+      text: "continue_with",
+      shape: "rectangular",
+      logo_alignment: "left",
+      width: Math.min(360, Math.max(240, wrap.clientWidth || 320))
+    });
+  }
+  function startGoogleSignIn(){
+    if (googleReady || googleLoading) return;
+    googleLoading = true;
+    googleFailed = false;
+    $("googleRetry").hidden = true;
+    setGoogleStatus("Loading Google sign-in…", "");
+    // Script and config load side by side, so a slow network waits once.
+    Promise.all([fetchGoogleConfig(), loadGoogleScript()])
+      .then(function(results){
+        var cfg = results[0];
+        googleLoading = false;
+        if (cfg && cfg.googleConfigured && cfg.googleClientId){
+          renderGoogleButton(cfg.googleClientId);
+          googleReady = true;
+          setGoogleStatus("", "");
+        } else {
+          // Button area stays, but say plainly it is not switched on yet;
+          // email login below keeps working.
+          setGoogleStatus("Google sign-in is being set up — please use email login below for now.", "");
+        }
+      })
+      .catch(function(){
+        googleLoading = false;
+        googleFailed = true;
+        setGoogleStatus("Google sign-in is taking long to load. " +
+          "Check your internet, tap Try again, or use email login below.", "err");
+        $("googleRetry").hidden = false;
+      });
+  }
+  $("googleRetry").addEventListener("click", startGoogleSignIn);
+  window.addEventListener("online", function(){
+    if (googleFailed) startGoogleSignIn();
+  });
+  startGoogleSignIn();
 
   // ===== Email OTP verification (after sign in / sign up) =====
   var pendingAuth = null, otpTimer = null, otpSending = false, passwordSetup = null;
