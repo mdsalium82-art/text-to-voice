@@ -27,11 +27,15 @@ PORT = int(os.environ.get("PORT", "8000"))
 AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "").strip()
 AZURE_REGION = os.environ.get("AZURE_SPEECH_REGION", "").strip()
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
-GUEST_DAILY_CHARS = int(os.environ.get("GUEST_DAILY_CHARS", "2000"))
+GUEST_DAILY_CHARS = int(os.environ.get("GUEST_DAILY_CHARS", "20000"))
 MAX_CHARS_PER_REQUEST = int(os.environ.get("MAX_CHARS_PER_REQUEST", "3000"))
 
 # UI voice name -> official neural voice id (same in both modes)
 VOICES = {
+    "Neerja": "en-IN-NeerjaNeural",       # English female, India
+    "Aria": "en-US-AriaNeural",           # English female, USA
+    "Prabhat": "en-IN-PrabhatNeural",     # English male, India
+    "Guy": "en-US-GuyNeural",             # English male, USA
     "Tanisha": "bn-IN-TanishaaNeural",    # Bangla female, India
     "Nabanita": "bn-BD-NabanitaNeural",   # Bangla female, Bangladesh
     "Bashkar": "bn-IN-BashkarNeural",     # Bangla male, India
@@ -132,7 +136,13 @@ async def handle_tts(request: web.Request) -> web.Response:
     text = (data.get("text") or "").strip()
     voice_name = data.get("voice") or "Tanisha"
     if voice_name not in VOICES:
-        return web.json_response({"error": f"Unknown voice: {voice_name}"}, status=400)
+        # UI sends e.g. "bn-IN, BashkarNeural" / "en-US, AriaNeural"
+        m = re.match(r"^([a-z]{2}-[A-Z]{2}),\s*([A-Za-z]+Neural)$", str(voice_name))
+        by_id = {v: k for k, v in VOICES.items()}
+        if m and f"{m.group(1)}-{m.group(2)}" in by_id:
+            voice_name = by_id[f"{m.group(1)}-{m.group(2)}"]
+        else:
+            return web.json_response({"error": f"Unknown voice: {voice_name}"}, status=400)
     if not text:
         return web.json_response({"error": "Text is empty"}, status=400)
     if len(text) > MAX_CHARS_PER_REQUEST:
@@ -142,12 +152,19 @@ async def handle_tts(request: web.Request) -> web.Response:
         )
     ip = request.headers.get("X-Forwarded-For", request.remote or "?").split(",")[0].strip()
     # TODO (selling): if user is logged in, check their plan in DB instead of guest quota.
-    if not check_quota(ip, len(text)):
+    if data.get("guest", True) and not check_quota(ip, len(text)):
         return web.json_response(
             {"error": "Free daily limit finished. Please log in / upgrade."}, status=429
         )
     rate = data.get("rate") or "-4%"
     pitch = data.get("pitch") or PITCH_SHIFT.get(voice_name, "+0Hz")
+    try:
+        hz = int(data.get("pitchHz") or 0)
+    except (TypeError, ValueError):
+        hz = 0
+    if hz:
+        base = int(re.sub(r"[^\-0-9]", "", pitch) or 0)
+        pitch = f"{base + hz:+d}Hz"
     text = fix_bangla(text)
     voice_id = VOICES[voice_name]
     try:

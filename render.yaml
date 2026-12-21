@@ -7,7 +7,7 @@ services:
     startCommand: python server.py
     envVars:
       - key: GUEST_DAILY_CHARS
-        value: "2000"
+        value: "20000"
       - key: AZURE_SPEECH_KEY
         sync: false
       - key: AZURE_SPEECH_REGION
