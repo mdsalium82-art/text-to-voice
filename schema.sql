@@ -21,10 +21,13 @@ create table if not exists app_users (
   google_sub text unique,                -- Google account id, if linked
   provider text not null default 'email',-- email | google | email+google
   plan text not null default 'free',     -- free | starter | unlimited
+  plan_started_at timestamptz,           -- when the paid plan was taken
   plan_until timestamptz,                -- paid plan expiry (30 days)
   chars_limit int,                       -- 50000 starter; null free/unlimited
   chars_used_today int not null default 0,
   usage_date date not null default current_date,
+  disabled boolean not null default false, -- owner can switch account off
+  disabled_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   last_login_at timestamptz,
@@ -32,6 +35,11 @@ create table if not exists app_users (
   constraint app_users_plan_check
     check (plan in ('free', 'starter', 'unlimited'))
 );
+
+-- Migration for an existing app_users table (safe to run again):
+alter table app_users add column if not exists disabled boolean not null default false;
+alter table app_users add column if not exists disabled_at timestamptz;
+alter table app_users add column if not exists plan_started_at timestamptz;
 
 create table if not exists auth_otps (
   id uuid primary key default gen_random_uuid(),

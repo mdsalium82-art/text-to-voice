@@ -33,6 +33,10 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("ai-voice")
 
 PORT = int(os.environ.get("PORT", "8000"))
+# Bump together with <meta name="app-build"> in public/index.html on every
+# page change: a browser holding an old cached page sees the mismatch via
+# /api/health and reloads itself once onto the new page.
+BUILD_ID = "2026-12-21-newtext2"
 AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "").strip()
 AZURE_REGION = os.environ.get("AZURE_SPEECH_REGION", "").strip()
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
@@ -266,12 +270,19 @@ async def _db_update_otp(otp_id, payload: dict):
 
 
 async def _db_list_users():
-    return await _db_request(
-        "GET", "app_users",
-        params={
-            "select": "email,name,provider,plan,plan_until,chars_limit,"
-                      "chars_used_today,created_at,last_login_at",
-            "order": "created_at.desc", "limit": "500"})
+    base = ("email,name,provider,plan,plan_until,chars_limit,"
+            "chars_used_today,created_at,last_login_at")
+    try:
+        return await _db_request(
+            "GET", "app_users",
+            params={"select": base + ",disabled,disabled_at,plan_started_at",
+                    "order": "created_at.desc", "limit": "500"})
+    except DatabaseError:
+        # Migration not run yet: list still works, nobody shows disabled.
+        return await _db_request(
+            "GET", "app_users",
+            params={"select": base,
+                    "order": "created_at.desc", "limit": "500"})
 
 
 async def _db_insert_payment(payload: dict):
@@ -401,11 +412,27 @@ def _public_user(user: dict) -> dict:
         "picture": str(user.get("picture") or ""),
         "provider": str(user.get("provider") or "email"),
         "plan": "unlimited" if is_owner else str(user.get("plan") or "free"),
+        "planStartedAt": None if is_owner else user.get("plan_started_at"),
         "planUntil": None if is_owner else user.get("plan_until"),
         "charsLimit": None if is_owner else user.get("chars_limit"),
         "charsUsedToday": user.get("chars_used_today"),
         "isOwner": is_owner,
+        # Owner accounts can never be disabled.
+        "disabled": bool(user.get("disabled")) and not is_owner,
     }
+
+
+def _is_disabled(user) -> bool:
+    if not user:
+        return False
+    email = str(user.get("email") or "").strip().lower()
+    return bool(user.get("disabled")) and email not in OWNER_EMAILS
+
+
+def _disabled_response() -> web.Response:
+    return web.json_response(
+        {"error": "Your account is disabled. Please contact support.",
+         "code": "account_disabled"}, status=403)
 
 
 def _auth_success(user: dict, status: int = 200) -> web.Response:
@@ -672,6 +699,8 @@ async def handle_password_set(request: web.Request) -> web.Response:
         if not existing:
             return web.json_response(
                 {"error": "No account was found for this email."}, status=404)
+        if _is_disabled(existing):
+            return _disabled_response()
         provider = "email+google" if existing.get("google_sub") else "email"
         user = await _db_update_user(email, {
             "password_hash": password_hash,
@@ -722,6 +751,8 @@ async def handle_login(request: web.Request) -> web.Response:
     if not ok:
         return web.json_response(
             {"error": "Email or password is not correct."}, status=401)
+    if _is_disabled(user):
+        return _disabled_response()
     try:
         user = await _db_update_user(
             email, {"last_login_at": _now_iso()}) or user
@@ -744,6 +775,8 @@ async def handle_auth_me(request: web.Request) -> web.Response:
         if not user:
             return web.json_response(
                 {"error": "Please log in again."}, status=401)
+        if _is_disabled(user):
+            return _disabled_response()
         return _auth_success(user)
     # Google-only fallback before the database is connected.
     return _auth_success({"email": email, "provider": "google", "plan": "free"})
@@ -789,6 +822,109 @@ async def handle_owner_users(request: web.Request) -> web.Response:
         "count": len(users), "summary": summary})
 
 
+async def handle_owner_update_user(request: web.Request) -> web.Response:
+    """Owner controls: activate a plan (free/starter/unlimited) and
+    disable/enable an account. Owner session required (OWNER_EMAILS);
+    the page PIN gate stays as the first lock. An owner account can
+    never be disabled."""
+    email = _session_email(request)
+    if not email or email not in OWNER_EMAILS:
+        return web.json_response(
+            {"error": "Log in with the owner email to manage users."},
+            status=403)
+    if not _db_configured():
+        return _auth_not_ready()
+    data = await _json_body(request)
+    if data is None:
+        return web.json_response({"error": "JSON body required"}, status=400)
+    target = str(data.get("email") or "").strip().lower()
+    if not EMAIL_RE.match(target):
+        return web.json_response({"error": "User email is not valid."},
+                                 status=400)
+    action = str(data.get("action") or "").strip().lower()
+    plan = str(data.get("plan") or "").strip().lower()
+    if action not in ("plan", "disable", "enable", "save"):
+        return web.json_response({"error": "Unknown action."}, status=400)
+    if action in ("plan", "save") and plan not in ("free", "starter", "unlimited"):
+        return web.json_response({"error": "Unknown plan."}, status=400)
+    if (action == "disable" or (action == "save" and data.get("disabled"))) \
+            and target in OWNER_EMAILS:
+        return web.json_response(
+            {"error": "An owner account cannot be disabled."}, status=400)
+    try:
+        existing = await _db_get_user(target)
+        if not existing:
+            return web.json_response(
+                {"error": "No account was found for this email."}, status=404)
+        if action == "plan":
+            now = datetime.now(timezone.utc)
+            payload = {
+                "plan": plan,
+                "chars_limit": 50000 if plan == "starter" else None,
+                # Start/end dates saved so Owner Dashboard can show when
+                # the plan was taken, for how long, and when it ends.
+                "plan_started_at": (
+                    now.isoformat()
+                    if plan in ("starter", "unlimited") else None),
+                "plan_until": (
+                    (now + timedelta(days=30)).isoformat()
+                    if plan in ("starter", "unlimited") else None),
+                "chars_used_today": 0,
+            }
+        elif action == "disable":
+            payload = {"disabled": True, "disabled_at": _now_iso()}
+        elif action == "enable":
+            payload = {"disabled": False, "disabled_at": None}
+        else:
+            # User control panel Save: plan + account On/Off + dates, one go.
+            def _parse_date(value):
+                raw = str(value or "").strip()
+                if not raw:
+                    return None
+                try:
+                    dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                except ValueError:
+                    return "invalid"
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                return dt
+            now = datetime.now(timezone.utc)
+            disabled = bool(data.get("disabled"))
+            if plan == "free":
+                started = until = None
+            else:
+                started = _parse_date(data.get("planStartedAt")) or now
+                until = _parse_date(data.get("planUntil")) \
+                    or (started + timedelta(days=30)
+                        if started != "invalid" else "invalid")
+                if started == "invalid" or until == "invalid" or until <= started:
+                    return web.json_response(
+                        {"error": "Plan end date must be after the start date."},
+                        status=400)
+            payload = {
+                "plan": plan,
+                "chars_limit": 50000 if plan == "starter" else None,
+                "plan_started_at": started.isoformat() if started else None,
+                "plan_until": until.isoformat() if until else None,
+                "chars_used_today": 0,
+                "disabled": disabled,
+                "disabled_at": _now_iso() if disabled else None,
+            }
+        user = await _db_update_user(target, payload) \
+            or dict(existing, **payload)
+    except DatabaseError:
+        return web.json_response(
+            {"error": "Account service is busy. Please try again."},
+            status=502)
+    public = _public_user(user)
+    public.update({
+        "charsUsedToday": user.get("chars_used_today"),
+        "createdAt": user.get("created_at"),
+        "lastLoginAt": user.get("last_login_at"),
+    })
+    return web.json_response({"ok": True, "user": public})
+
+
 async def handle_auth_config(request: web.Request) -> web.Response:
     """Public login config for the page (no secret values)."""
     return web.json_response({
@@ -831,6 +967,8 @@ async def handle_google_auth(request: web.Request) -> web.Response:
         try:
             existing = await _db_get_user(user["email"]) or \
                 await _db_get_user_by_google_sub(user["sub"])
+            if existing and _is_disabled(existing):
+                return _disabled_response()
             if existing:
                 provider = "email+google" if existing.get("password_hash") \
                     else "google"
@@ -1499,8 +1637,27 @@ async def handle_tts(request: web.Request) -> web.Response:
             status=413,
         )
     ip = request.headers.get("X-Forwarded-For", request.remote or "?").split(",")[0].strip()
-    # TODO (selling): if user is logged in, check their plan in DB instead of guest quota.
-    if data.get("guest", True) and not check_quota(ip, len(text)):
+    # Logged-in generation (guest:false, or any session token sent) is
+    # checked server-side: a disabled account cannot generate, even with
+    # an old session token. Guests keep the daily free quota.
+    session_email = _session_email(request)
+    if data.get("guest", True) is False or session_email:
+        if not session_email:
+            return web.json_response(
+                {"error": "Please log in again."}, status=401)
+        if _db_configured():
+            try:
+                account = await _db_get_user(session_email)
+            except DatabaseError:
+                return web.json_response(
+                    {"error": "Account service is busy. Please try again."},
+                    status=502)
+            if not account:
+                return web.json_response(
+                    {"error": "Please log in again."}, status=401)
+            if _is_disabled(account):
+                return _disabled_response()
+    elif not check_quota(ip, len(text)):
         return web.json_response(
             {"error": "Free daily limit finished. Please log in / upgrade."}, status=429
         )
@@ -1610,6 +1767,7 @@ async def handle_health(request: web.Request) -> web.Response:
     return web.json_response(
         {
             "ok": True,
+            "build": BUILD_ID,
             "mode": "azure-official" if (AZURE_KEY and AZURE_REGION) else "edge-test-unofficial",
             "voices": list(VOICES.keys()),
             "samplesCached": len(_sample_cache),
@@ -1715,11 +1873,12 @@ async def handle_paypal_ipn(request: web.Request) -> web.Response:
                 "status": "completed",
             })
             if buyer:
+                now = datetime.now(timezone.utc)
                 await _db_update_user(account_email, {
                     "plan": record["plan"],
                     "chars_limit": record["chars"],
-                    "plan_until": (datetime.now(timezone.utc) +
-                                   timedelta(days=30)).isoformat(),
+                    "plan_started_at": now.isoformat(),
+                    "plan_until": (now + timedelta(days=30)).isoformat(),
                 })
         except DatabaseError as e:
             print("PayPal DB activation failed:", e)
@@ -1827,7 +1986,17 @@ async def handle_sitemap(request: web.Request) -> web.Response:
 
 
 async def handle_index(request: web.Request) -> web.FileResponse:
-    return web.FileResponse(os.path.join(os.path.dirname(__file__), "public", "index.html"))
+    # The whole app is this one page: never let a browser/proxy keep an old
+    # copy, or fixes (e.g. new-text generation) seem not to arrive. A plain
+    # refresh must always fetch the current page.
+    return web.FileResponse(
+        os.path.join(os.path.dirname(__file__), "public", "index.html"),
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0",
+            "X-App-Build": BUILD_ID,
+        })
 
 
 def create_app() -> web.Application:
@@ -1850,6 +2019,7 @@ def create_app() -> web.Application:
     app.router.add_post("/api/auth/otp/verify", handle_otp_verify)
     app.router.add_post("/api/auth/password/set", handle_password_set)
     app.router.add_get("/api/owner/users", handle_owner_users)
+    app.router.add_post("/api/owner/users/update", handle_owner_update_user)
     app.router.add_post("/api/payment/webhook", handle_razorpay_webhook)
     app.router.add_post("/api/payment/paypal/ipn", handle_paypal_ipn)
     return app
