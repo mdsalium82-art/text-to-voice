@@ -196,6 +196,15 @@
     border-radius:999px;background:var(--black);color:var(--bg);font-size:18px;font-weight:700;
     text-decoration:none;margin:4px 0 18px}
   .upi-btn.disabled{opacity:.45;pointer-events:none}
+  .paypal-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;
+    padding:12px 34px;border:0;border-radius:999px;cursor:pointer;
+    background:linear-gradient(135deg,#0070ba,#003087);color:#fff;
+    font:inherit;font-size:18px;font-weight:800;margin:10px 0 4px}
+  .paypal-btn .pp{color:#ffc439;font-style:italic}
+  .pay-note{font-size:14.5px !important;margin-top:2px !important}
+  .pay-divider{display:flex;align-items:center;gap:12px;max-width:520px;margin:16px auto 2px;
+    color:var(--muted);font-size:14.5px;font-weight:700}
+  .pay-divider::before,.pay-divider::after{content:"";flex:1;border-top:1.5px solid var(--line)}
   .code-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}
   .code-row input{font:inherit;font-size:17px;padding:12px 16px;border:1.5px solid var(--line);
     border-radius:999px;background:var(--card);color:var(--ink);min-height:52px;width:min(280px,100%);
@@ -211,7 +220,15 @@
   .steps li::before{content:counter(step);flex:none;width:30px;height:30px;border-radius:50%;
     background:var(--indigo);color:#fff;font-weight:700;display:flex;align-items:center;
     justify-content:center;font-size:15px;margin-top:1px}
-  .compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:560px;margin:18px auto 6px;text-align:left}
+  .compare{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:820px;margin:18px auto 6px;text-align:left}
+  .pay-plans{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:820px;margin:20px auto 6px}
+  .pay-plan{border:1.5px solid var(--line);border-radius:20px;padding:20px 18px}
+  .pay-plan.pro{border-color:var(--indigo);background:var(--indigo-soft)}
+  .pay-plan h3{margin:0 0 4px;font-size:20px}
+  .pay-plan .price{font-size:34px}
+  .pay-plan .paypal-btn{width:100%}
+  .pay-plan .qr-box{width:190px;height:190px}
+  @media (max-width:700px){.pay-plans{grid-template-columns:1fr}}
   .compare div{border:1.5px solid var(--line);border-radius:18px;padding:14px 16px}
   .compare div.pro{border-color:var(--indigo);background:var(--indigo-soft)}
   .compare h3{margin:0 0 8px;font-size:17px}
@@ -219,7 +236,7 @@
   .compare .pro ul{color:var(--ink)}
   .close-pay{background:none;border:0;color:var(--muted);font:inherit;font-size:15.5px;
     font-weight:600;cursor:pointer;min-height:44px;padding:8px 14px;margin-top:8px}
-  @media (max-width:480px){.compare{grid-template-columns:1fr}}
+  @media (max-width:700px){.compare{grid-template-columns:1fr}}
   .edge-note{
     background:var(--orange-soft);border:1.5px solid #e8b07d;border-radius:18px;
     padding:14px 16px;font-size:16px;line-height:1.65;margin:0 0 18px;
@@ -274,7 +291,8 @@
   .how h3{margin:0 0 6px;font-size:18px}
   .how p{margin:0;color:var(--muted);font-size:15px;line-height:1.55}
   .how .arrow{color:var(--indigo);font-size:22px;font-weight:700}
-  .pricing{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:820px;margin:0 auto}
+  .pricing{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:1080px;margin:0 auto}
+  @media (max-width:900px){.pricing{grid-template-columns:1fr;max-width:520px}}
   .price-card{background:var(--card);border:1.5px solid var(--line);border-radius:24px;padding:26px}
   .price-card.pro{border-color:var(--indigo);background:linear-gradient(180deg,var(--indigo-soft),var(--card) 70%)}
   .price-card h3{margin:0 0 6px;font-size:20px}
@@ -620,7 +638,7 @@
     <div class="pricing">
       <div class="price-card">
         <h3>Free Plan</h3>
-        <div class="amt">₹0</div>
+        <div class="amt">$0</div>
         <ul>
           <li>Listen free without logging in — short lines, every voice</li>
           <li>Up to 1,500 characters of voice in total after login</li>
@@ -628,16 +646,57 @@
         </ul>
         <button type="button" class="btn" data-start>Start Free</button>
       </div>
+      <div class="price-card">
+        <h3>50,000 Characters Plan</h3>
+        <div class="amt" id="homePriceStarter">$10</div>
+        <ul>
+          <li>50,000 characters of voice in total</li>
+          <li>English, Bangla and Hindi — every voice</li>
+          <li>Generate, listen and save MP3</li>
+          <li>Pay by PayPal, or UPI scanner in Plans &amp; Upgrade</li>
+        </ul>
+        <form class="paypal-form" data-plan="starter" action="https://www.paypal.com/cgi-bin/webscr" method="post">
+          <input type="hidden" name="cmd" value="_xclick">
+          <input type="hidden" name="business" class="pp-business" value="">
+          <input type="hidden" name="item_name" class="pp-item-name" value="">
+          <input type="hidden" name="item_number" class="pp-item-number" value="">
+          <input type="hidden" name="amount" class="pp-amount" value="">
+          <input type="hidden" name="currency_code" value="USD">
+          <input type="hidden" name="no_shipping" value="1">
+          <input type="hidden" name="custom" class="pp-custom" value="">
+          <input type="hidden" name="return" class="pp-return" value="">
+          <input type="hidden" name="cancel_return" class="pp-cancel" value="">
+          <input type="hidden" name="notify_url" class="pp-notify" value="">
+          <button type="submit" class="paypal-btn">
+            <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $10 with PayPal</span>
+          </button>
+        </form>
+      </div>
       <div class="price-card pro">
         <h3>Unlimited Plan</h3>
-        <div class="amt" id="homePrice">₹99</div>
+        <div class="amt" id="homePriceUnlimited">$20</div>
         <ul>
           <li>No character limit at all</li>
           <li>Even 1–1.5 hours of text works</li>
           <li>Generate and save as often as you like</li>
-          <li>Pay by PhonePe / Google Pay scanner</li>
+          <li>Pay by PayPal, or UPI scanner in Plans &amp; Upgrade</li>
         </ul>
-        <button type="button" class="btn primary" data-start-plans>Get Unlimited</button>
+        <form class="paypal-form" data-plan="unlimited" action="https://www.paypal.com/cgi-bin/webscr" method="post">
+          <input type="hidden" name="cmd" value="_xclick">
+          <input type="hidden" name="business" class="pp-business" value="">
+          <input type="hidden" name="item_name" class="pp-item-name" value="">
+          <input type="hidden" name="item_number" class="pp-item-number" value="">
+          <input type="hidden" name="amount" class="pp-amount" value="">
+          <input type="hidden" name="currency_code" value="USD">
+          <input type="hidden" name="no_shipping" value="1">
+          <input type="hidden" name="custom" class="pp-custom" value="">
+          <input type="hidden" name="return" class="pp-return" value="">
+          <input type="hidden" name="cancel_return" class="pp-cancel" value="">
+          <input type="hidden" name="notify_url" class="pp-notify" value="">
+          <button type="submit" class="paypal-btn">
+            <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $20 with PayPal</span>
+          </button>
+        </form>
       </div>
     </div>
 
@@ -653,9 +712,11 @@
       <p><strong>Which browsers does it work in?</strong> All of them — Chrome, Edge, Firefox
          and Safari, on phone and computer. The natural voice is tried first everywhere;
          if a browser blocks it, the best built-in voice is used automatically.</p>
-      <p><strong>How does Unlimited activate?</strong> Pay with the scanner in Plans &amp; Upgrade
-         and send the screenshot to the seller — enter the activation code you receive and
-         Unlimited turns on instantly.</p>
+      <p><strong>How do paid plans activate?</strong> The $10 plan gives 50,000
+         characters and the $20 plan is Unlimited. Pay with PayPal on either plan
+         (or the UPI scanner in Plans &amp; Upgrade) and send the payment screenshot /
+         transaction ID to the seller — enter the activation code you receive and
+         your plan turns on instantly.</p>
     </div>
   </section>
 
@@ -690,9 +751,8 @@
         <button type="submit" class="btn primary" id="authSubmit">Log In</button>
       </form>
       <form id="otpPanel" hidden>
-        <p class="otp-demo">Email sending turns on when the site goes live on the server.
-           Until then, your verification code is shown here:
-           <strong id="otpCodeShown">------</strong></p>
+        <p class="otp-demo">We sent a 6-digit code to your email.
+           Check your inbox (and spam folder), then enter the code below.</p>
         <div class="otp-boxes" id="otpBoxes" role="group" aria-label="6-digit verification code">
           <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Digit 1">
           <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2">
@@ -739,24 +799,30 @@
         <div id="view-plans" hidden>
           <div class="dash-head">
             <h2>Plans &amp; Upgrade</h2>
-            <p>Limited on Free, no limits at all on Unlimited.</p>
+            <p>$10 for 50,000 characters, or $20 for Unlimited — PayPal on both plans.</p>
           </div>
-  <section class="card pay-card show" id="payCard" aria-label="Unlimited plan payment">
-    <h2>Unlimited Plan</h2>
-    <div class="price" id="payPrice"></div>
-    <p>Text as long as you like, as many voices as you like — no limits.
-       Pay with the scanner using PhonePe, Google Pay, Paytm or any UPI app.</p>
+  <section class="card pay-card show" id="payCard" aria-label="Paid plan payment">
+    <h2>Choose Your Plan</h2>
+    <p>Pay with PayPal on either plan, or with the UPI scanner (PhonePe, Google Pay, Paytm).</p>
     <div class="compare">
       <div>
-        <h3>Free Plan</h3>
+        <h3>Free Plan — $0</h3>
         <ul>
           <li>Up to 1,500 characters of voice in total</li>
           <li>Free preview of every voice</li>
           <li>English, Bangla and Hindi</li>
         </ul>
       </div>
+      <div>
+        <h3>50,000 Characters — $10</h3>
+        <ul>
+          <li>50,000 characters of voice in total</li>
+          <li>Every voice, emotion styles, MP3 saving</li>
+          <li>Best for regular videos and stories</li>
+        </ul>
+      </div>
       <div class="pro">
-        <h3>Unlimited Plan</h3>
+        <h3>Unlimited Plan — $20</h3>
         <ul>
           <li>No character limit at all</li>
           <li>Even 1–1.5 hours of text works</li>
@@ -764,12 +830,62 @@
         </ul>
       </div>
     </div>
-    <div class="qr-box" id="qrBox">The UPI scanner will appear here</div>
-    <a class="upi-btn disabled" id="upiBtn" href="#">Pay with UPI App</a>
+    <div class="pay-plans">
+      <div class="pay-plan">
+        <h3>50,000 Characters Plan</h3>
+        <div class="price" id="payPriceStarter">$10</div>
+        <p>50,000 characters of voice in total.</p>
+        <form class="paypal-form" data-plan="starter" action="https://www.paypal.com/cgi-bin/webscr" method="post">
+          <input type="hidden" name="cmd" value="_xclick">
+          <input type="hidden" name="business" class="pp-business" value="">
+          <input type="hidden" name="item_name" class="pp-item-name" value="">
+          <input type="hidden" name="item_number" class="pp-item-number" value="">
+          <input type="hidden" name="amount" class="pp-amount" value="">
+          <input type="hidden" name="currency_code" value="USD">
+          <input type="hidden" name="no_shipping" value="1">
+          <input type="hidden" name="custom" class="pp-custom" value="">
+          <input type="hidden" name="return" class="pp-return" value="">
+          <input type="hidden" name="cancel_return" class="pp-cancel" value="">
+          <input type="hidden" name="notify_url" class="pp-notify" value="">
+          <button type="submit" class="paypal-btn">
+            <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $10 with PayPal</span>
+          </button>
+        </form>
+        <div class="pay-divider">or pay by UPI scanner (India)</div>
+        <div class="qr-box" id="qrBoxStarter">The UPI scanner will appear here</div>
+        <a class="upi-btn disabled" id="upiBtnStarter" href="#">Pay with UPI App</a>
+      </div>
+      <div class="pay-plan pro">
+        <h3>Unlimited Plan</h3>
+        <div class="price" id="payPriceUnlimited">$20</div>
+        <p>Text as long as you like — no limits at all.</p>
+        <form class="paypal-form" data-plan="unlimited" action="https://www.paypal.com/cgi-bin/webscr" method="post">
+          <input type="hidden" name="cmd" value="_xclick">
+          <input type="hidden" name="business" class="pp-business" value="">
+          <input type="hidden" name="item_name" class="pp-item-name" value="">
+          <input type="hidden" name="item_number" class="pp-item-number" value="">
+          <input type="hidden" name="amount" class="pp-amount" value="">
+          <input type="hidden" name="currency_code" value="USD">
+          <input type="hidden" name="no_shipping" value="1">
+          <input type="hidden" name="custom" class="pp-custom" value="">
+          <input type="hidden" name="return" class="pp-return" value="">
+          <input type="hidden" name="cancel_return" class="pp-cancel" value="">
+          <input type="hidden" name="notify_url" class="pp-notify" value="">
+          <button type="submit" class="paypal-btn">
+            <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $20 with PayPal</span>
+          </button>
+        </form>
+        <div class="pay-divider">or pay by UPI scanner (India)</div>
+        <div class="qr-box" id="qrBoxUnlimited">The UPI scanner will appear here</div>
+        <a class="upi-btn disabled" id="upiBtnUnlimited" href="#">Pay with UPI App</a>
+      </div>
+    </div>
+    <p class="pay-note">PayPal charges in US dollars ($10 / $20) and works for buyers
+       outside India. Buying from India? Use the UPI scanner for your plan above.</p>
     <ol class="steps">
-      <li>Scan the QR code above, or tap the UPI button to pay.</li>
-      <li>Send the payment screenshot to the seller — you will receive your activation code.</li>
-      <li>Enter the code below and the Unlimited Plan turns on instantly.</li>
+      <li>Tap the PayPal button on your plan above, or scan that plan's QR code / tap its UPI button to pay.</li>
+      <li>Send the payment screenshot or PayPal transaction ID to the seller — you will receive your activation code.</li>
+      <li>Enter the code below and your plan turns on instantly.</li>
     </ol>
     <div class="code-row">
       <input type="text" id="activationCode" placeholder="Enter activation code"
@@ -792,7 +908,7 @@
               <strong id="planName">Free Plan</strong>
               <span class="plan-left" id="planLeft"></span>
             </div>
-            <button type="button" id="openPay">Get Unlimited</button>
+            <button type="button" id="openPay">Upgrade Plan</button>
           </div>
 
   <section class="card" aria-label="Voice generator">
@@ -852,7 +968,7 @@
     <div class="parts" id="parts"></div>
   </section>
 
-  <p class="note">The Free Plan covers a limited number of characters; Unlimited has no limit. Listen first — save the MP3 if you like it, or delete and generate again.</p>
+  <p class="note">Free covers 1,500 characters, the $10 plan covers 50,000 characters, and the $20 Unlimited plan has no limit. Listen first — save the MP3 if you like it, or delete and generate again.</p>
         </div>
 
         <div id="view-creations" hidden>
@@ -889,11 +1005,15 @@
               <div class="stat"><div class="sv" id="statGen">0</div><div class="sl">Voices generated this session</div></div>
               <div class="stat"><div class="sv" id="statChars">0</div><div class="sl">Free characters used</div></div>
               <div class="stat"><div class="sv" id="statPlan">Free</div><div class="sl">Current plan</div></div>
-              <div class="stat"><div class="sv" id="statPrice">₹99</div><div class="sl">Unlimited price</div></div>
+              <div class="stat"><div class="sv" id="statPrice">$10 / $20</div><div class="sl">Paid plan prices</div></div>
             </div>
             <div class="field">
               <label for="setUpi">Your UPI ID (the scanner is generated from this)</label>
               <input type="text" id="setUpi" placeholder="e.g. name@okhdfcbank / number@paytm">
+            </div>
+            <div class="field">
+              <label for="setPaypal">Your PayPal email (payments go to this account)</label>
+              <input type="email" id="setPaypal" placeholder="e.g. you@gmail.com">
             </div>
             <div class="field">
               <label for="setUpiName">Name shown on payment</label>
@@ -901,8 +1021,12 @@
             </div>
             <div class="owner-grid">
               <div class="field">
-                <label for="setPrice">Unlimited price (₹)</label>
-                <input type="number" id="setPrice" min="1" step="1">
+                <label for="setPriceStarter">50,000 characters price ($)</label>
+                <input type="number" id="setPriceStarter" min="1" step="1">
+              </div>
+              <div class="field">
+                <label for="setPriceUnlimited">Unlimited price ($)</label>
+                <input type="number" id="setPriceUnlimited" min="1" step="1">
               </div>
               <div class="field">
                 <label for="setFree">Free plan character limit</label>
@@ -963,16 +1087,45 @@
   // ===== Plan settings (seller edits these) =====
   var UPI_ID = "";            // Add your UPI ID to activate the scanner, e.g. name@okhdfcbank
   var UPI_NAME = "Text to Voice";
-  var PRICE_INR = 99;         // Unlimited plan price (INR)
+  var PAYPAL_EMAIL = "mdsalium82@gmail.com";  // PayPal payments go to this account
+  // Paid plans (USD, charged by PayPal on both plans):
+  var STARTER_PRICE_USD = 10;    // 50,000 characters plan
+  var UNLIMITED_PRICE_USD = 20;  // Unlimited plan
+  var STARTER_CHARS = 50000;     // Characters included in the $10 plan
+  // PayPal India cannot receive INR / domestic payments (international
+  // buyers only); Indian buyers use the UPI scanner at about this rate.
+  var INR_PER_USD = 82.5;
+  function planPriceUsd(plan){
+    return plan === "unlimited" ? UNLIMITED_PRICE_USD : STARTER_PRICE_USD;
+  }
+  function planItemName(plan){
+    return plan === "unlimited" ? "AI Voice Unlimited Plan"
+                                 : "AI Voice 50,000 Characters Plan";
+  }
+  function planItemNumber(plan){
+    return plan === "unlimited" ? "unlimited-20" : "starter-50000";
+  }
   var FREE_CHARS = 1500;      // Total free-plan characters
   var GUEST_CHARS = 200;      // Characters per listen without logging in
   var GUEST_LISTENS = 5;      // Free guest listens (own text) per session; previews unlimited
   // SHA-256 hash of the activation code (the code itself is not in the page).
   // After payment the seller sends the code; entering it activates Unlimited.
-  var ACTIVATION_HASHES = [
-    "38a362d62cb5f208d4b870750ba3bb106b7ab10d4da64258070a0e34f8a9ce2d"
-  ];
-  var unlimited = false, freeUsed = 0;
+  // Hash -> plan it activates (seller sends the code after payment).
+  var ACTIVATION_HASHES = {
+    "2ada452fdeb85c3d327a0c96a0fb3c0fe7f4da2f01c643ef16a89735cc3204be": "starter",
+    "38a362d62cb5f208d4b870750ba3bb106b7ab10d4da64258070a0e34f8a9ce2d": "unlimited"
+  };
+  var currentPlan = "free", freeUsed = 0;  // freeUsed = characters used on current plan
+  function planLimit(){
+    if (currentPlan === "unlimited") return Infinity;
+    if (currentPlan === "starter") return STARTER_CHARS;
+    return FREE_CHARS;
+  }
+  function planDisplayName(){
+    if (currentPlan === "unlimited") return "Unlimited Plan";
+    if (currentPlan === "starter") return "50,000 Characters Plan";
+    return "Free Plan";
+  }
 
   var SAMPLES = {
     en: "In a village there lived a clever fox. Every day he walked past the chicken farm and wondered, how will I catch a chicken today? One day he fell into a big trap. Everyone in the village laughed and said, cleverness does not always work.",
@@ -1078,18 +1231,24 @@
 
   // ---- Plan / payment ----
   function updatePlan(){
-    $("planName").textContent = unlimited ? "Unlimited Plan ✅" : "Free Plan";
-    $("planLeft").textContent = unlimited
+    var limit = planLimit();
+    $("planName").textContent = planDisplayName() + (currentPlan !== "free" ? " ✅" : "");
+    $("planLeft").textContent = currentPlan === "unlimited"
       ? "No limits — generate as much as you like."
-      : Math.max(0, FREE_CHARS - freeUsed) + " / " + FREE_CHARS +
+      : Math.max(0, limit - freeUsed).toLocaleString("en-US") + " / " +
+        limit.toLocaleString("en-US") +
         " characters left. Voice previews are always free.";
-    $("openPay").textContent = unlimited ? "View Plan" : "Get Unlimited";
-    $("homePrice").textContent = "₹" + PRICE_INR;
-    $("payPrice").textContent = "₹" + PRICE_INR;
-    var planLabel = unlimited ? "Unlimited Plan" : "Free Plan";
-    if ($("setPlan")) $("setPlan").value = planLabel;
-    if ($("statPlan")) $("statPlan").textContent = unlimited ? "Unlimited" : "Free";
-    if ($("statPrice")) $("statPrice").textContent = "₹" + PRICE_INR;
+    $("openPay").textContent = currentPlan === "unlimited" ? "View Plans" : "Upgrade Plan";
+    $("homePriceStarter").textContent = "$" + STARTER_PRICE_USD;
+    $("homePriceUnlimited").textContent = "$" + UNLIMITED_PRICE_USD;
+    $("payPriceStarter").textContent = "$" + STARTER_PRICE_USD;
+    $("payPriceUnlimited").textContent = "$" + UNLIMITED_PRICE_USD;
+    if ($("setPlan")) $("setPlan").value = planDisplayName();
+    if ($("statPlan")) $("statPlan").textContent =
+      currentPlan === "unlimited" ? "Unlimited" :
+      currentPlan === "starter" ? "50,000 Characters" : "Free";
+    if ($("statPrice")) $("statPrice").textContent =
+      "$" + STARTER_PRICE_USD + " / $" + UNLIMITED_PRICE_USD;
     if ($("statChars")) $("statChars").textContent = freeUsed;
     var freeLi = document.querySelector(".compare li");
     if (freeLi) freeLi.textContent = "Up to " + FREE_CHARS + " characters of voice in total";
@@ -1118,12 +1277,15 @@
       return;
     }
     sha256Hex(code).then(function(hash){
-      if (ACTIVATION_HASHES.indexOf(hash) >= 0){
-        unlimited = true;
+      if (ACTIVATION_HASHES[hash]){
+        currentPlan = ACTIVATION_HASHES[hash];
         updatePlan();
-        status.textContent = "Unlimited Plan activated ✅ Generate voice from text as long as you like.";
+        status.textContent = planDisplayName() + " activated ✅ " +
+          (currentPlan === "unlimited"
+            ? "Generate voice from text as long as you like."
+            : "You now have " + STARTER_CHARS.toLocaleString("en-US") + " characters.");
         status.className = "pay-status ok";
-        setStatus("Unlimited Plan active ✅ Enter your text and press Generate Voice.", "ok");
+        setStatus(planDisplayName() + " active ✅ Enter your text and press Generate Voice.", "ok");
       } else {
         status.textContent = "That code does not match. Enter the exact code the seller sent after payment.";
         status.className = "pay-status err";
@@ -1138,26 +1300,65 @@
     if (ev.key === "Enter") tryActivate();
   });
   function renderPayment(){
-    var qrBox = $("qrBox"), upiBtn = $("upiBtn");
-    if (!UPI_ID){
-      qrBox.textContent = "Scanner not active yet — add a UPI ID in the Owner Dashboard and the QR will appear here.";
-      upiBtn.href = "#";
-      upiBtn.classList.add("disabled");
-      return;
-    }
-    var upiUrl = "upi://pay?pa=" + encodeURIComponent(UPI_ID) +
-      "&pn=" + encodeURIComponent(UPI_NAME) +
-      "&am=" + PRICE_INR + "&cu=INR&tn=" + encodeURIComponent("Text to Voice Unlimited");
-    upiBtn.href = upiUrl;
-    upiBtn.classList.remove("disabled");
-    if (window.QRCode){
-      qrBox.textContent = "";
-      new QRCode(qrBox, { text: upiUrl, width: 200, height: 200,
-                          correctLevel: QRCode.CorrectLevel.M });
-    } else {
-      qrBox.textContent = "UPI ID: " + UPI_ID;
-    }
+    var origin = window.location.origin;
+    // PayPal buttons on BOTH paid plans (home pricing + Plans & Upgrade).
+    // Website Payments Standard - only the seller email is needed.
+    document.querySelectorAll(".paypal-form").forEach(function(form){
+      var plan = form.getAttribute("data-plan");
+      form.querySelector(".pp-business").value = PAYPAL_EMAIL;
+      form.querySelector(".pp-amount").value = planPriceUsd(plan).toFixed(2);
+      form.querySelector(".pp-item-name").value = planItemName(plan);
+      form.querySelector(".pp-item-number").value = planItemNumber(plan);
+      form.querySelector(".pp-return").value = origin + "/?paypal=success";
+      form.querySelector(".pp-cancel").value = origin + "/?paypal=cancel";
+      form.querySelector(".pp-notify").value = origin + "/api/payment/paypal/ipn";
+      form.querySelector(".paypal-btn-text").textContent =
+        "Pay $" + planPriceUsd(plan) + " with PayPal";
+    });
+    // UPI scanner per plan (amount shown as about ₹ at INR_PER_USD).
+    [["starter", "qrBoxStarter", "upiBtnStarter"],
+     ["unlimited", "qrBoxUnlimited", "upiBtnUnlimited"]].forEach(function(cfg){
+      var plan = cfg[0], qrBox = $(cfg[1]), upiBtn = $(cfg[2]);
+      if (!qrBox || !upiBtn) return;
+      var inr = Math.round(planPriceUsd(plan) * INR_PER_USD);
+      if (!UPI_ID){
+        qrBox.textContent = "Scanner not active yet — add a UPI ID in the Owner Dashboard and the QR will appear here.";
+        upiBtn.href = "#";
+        upiBtn.textContent = "Pay with UPI App (about ₹" + inr.toLocaleString("en-IN") + ")";
+        upiBtn.classList.add("disabled");
+        return;
+      }
+      var upiUrl = "upi://pay?pa=" + encodeURIComponent(UPI_ID) +
+        "&pn=" + encodeURIComponent(UPI_NAME) +
+        "&am=" + inr + "&cu=INR&tn=" + encodeURIComponent(planItemName(plan));
+      upiBtn.href = upiUrl;
+      upiBtn.textContent = "Pay with UPI App (about ₹" + inr.toLocaleString("en-IN") + ")";
+      upiBtn.classList.remove("disabled");
+      if (window.QRCode){
+        qrBox.textContent = "";
+        new QRCode(qrBox, { text: upiUrl, width: 170, height: 170,
+                            correctLevel: QRCode.CorrectLevel.M });
+      } else {
+        qrBox.textContent = "UPI ID: " + UPI_ID;
+      }
+    });
   }
+  document.querySelectorAll(".paypal-form").forEach(function(form){
+    form.addEventListener("submit", function(){
+      // Tell the seller which account paid (shown in PayPal / IPN as "custom").
+      form.querySelector(".pp-custom").value =
+        (typeof currentUser !== "undefined" && currentUser) ? currentUser.email : "";
+      var status = $("payStatus");
+      if (status){
+        status.textContent = "Opening PayPal for the " +
+          (form.getAttribute("data-plan") === "unlimited"
+            ? "Unlimited Plan ($" + UNLIMITED_PRICE_USD + ")"
+            : "50,000 Characters Plan ($" + STARTER_PRICE_USD + ")") +
+          "… after paying, send the transaction ID to the seller for your activation code.";
+        status.className = "pay-status";
+      }
+    });
+  });
   renderPayment();
   updatePlan();
 
@@ -1282,7 +1483,7 @@
   }
 
   // ===== Email OTP verification (after sign in / sign up) =====
-  var pendingAuth = null, otpCode = null, otpExpiresAt = 0, otpAttempts = 0, otpTimer = null;
+  var pendingAuth = null, otpTimer = null, otpSending = false;
   var otpInputs = Array.prototype.slice.call(document.querySelectorAll("#otpBoxes input"));
   function setOtpStatus(msg, kind){
     var s = $("otpStatus");
@@ -1317,12 +1518,33 @@
     }, 1000);
   }
   function sendOtp(){
-    otpCode = String(Math.floor(100000 + Math.random() * 900000));
-    otpExpiresAt = Date.now() + 5 * 60 * 1000;
-    otpAttempts = 0;
-    $("otpCodeShown").textContent = otpCode;
+    if (!pendingAuth || otpSending) return;
+    otpSending = true;
     clearOtpBoxes();
-    startResendTimer();
+    setOtpStatus("Sending code to your email…", "");
+    fetch("/api/auth/otp/send", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({email: pendingAuth.email, name: pendingAuth.name})})
+      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+      .then(function(res){
+        otpSending = false;
+        if (!res.ok){
+          setOtpStatus((res.d && res.d.error) || "Could not send the code. Please try again.", "err");
+          stopResendTimer();
+          $("otpResend").disabled = false;
+          $("otpResend").textContent = "Resend code";
+          return;
+        }
+        setOtpStatus("Code sent to " + pendingAuth.email + " — check inbox and spam folder.", "ok");
+        startResendTimer();
+        otpInputs[0].focus();
+      })
+      .catch(function(){
+        otpSending = false;
+        setOtpStatus("Could not send the code. Check your internet and tap Resend code.", "err");
+        stopResendTimer();
+        $("otpResend").disabled = false;
+        $("otpResend").textContent = "Resend code";
+      });
   }
   function startOtp(name, email){
     pendingAuth = { name: name, email: email };
@@ -1340,7 +1562,6 @@
   function resetOtpPanel(){
     stopResendTimer();
     pendingAuth = null;
-    otpCode = null;
     $("otpPanel").hidden = true;
     $("authForm").hidden = false;
     $("authTabs").hidden = false;
@@ -1368,38 +1589,33 @@
       setOtpStatus("Please enter all 6 digits of the code.", "err");
       return;
     }
-    if (!otpCode){
-      setOtpStatus("This code is no longer valid. Tap Resend code for a new one.", "err");
-      return;
-    }
-    if (Date.now() > otpExpiresAt){
-      setOtpStatus("This code has expired. Tap Resend code for a new one.", "err");
-      return;
-    }
-    if (entered !== otpCode){
-      otpAttempts++;
-      clearOtpBoxes();
-      otpInputs[0].focus();
-      if (otpAttempts >= 5){
-        otpCode = null;
-        stopResendTimer();
-        $("otpResend").disabled = false;
-        $("otpResend").textContent = "Resend code";
-        setOtpStatus("Too many wrong tries. Tap Resend code for a new code.", "err");
-      } else {
-        var left = 5 - otpAttempts;
-        setOtpStatus("Wrong code — " + left + (left === 1 ? " try" : " tries") + " left.", "err");
-      }
-      return;
-    }
     var auth = pendingAuth;
-    resetOtpPanel();
-    completeLogin(auth.name, auth.email);
+    $("otpVerify").disabled = true;
+    setOtpStatus("Verifying…", "");
+    fetch("/api/auth/otp/verify", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({email: auth.email, code: entered})})
+      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+      .then(function(res){
+        $("otpVerify").disabled = false;
+        if (!res.ok){
+          clearOtpBoxes();
+          otpInputs[0].focus();
+          setOtpStatus((res.d && res.d.error) || "Wrong code. Please try again.", "err");
+          return;
+        }
+        try { localStorage.setItem("aiVoiceToken", res.d.token || ""); } catch(e){}
+        resetOtpPanel();
+        completeLogin(auth.name, auth.email);
+      })
+      .catch(function(){
+        $("otpVerify").disabled = false;
+        setOtpStatus("Could not verify. Check your internet and try again.", "err");
+      });
   });
   $("otpResend").addEventListener("click", function(){
     if (!pendingAuth) return;
     sendOtp();
-    setOtpStatus("A new code is ready — enter it above.", "ok");
+    /* status set by sendOtp */
     otpInputs[0].focus();
   });
   $("otpBack").addEventListener("click", function(){
@@ -1697,8 +1913,10 @@
         $("ownerGate").hidden = true;
         $("ownerPanel").hidden = false;
         $("setUpi").value = UPI_ID;
+        $("setPaypal").value = PAYPAL_EMAIL;
         $("setUpiName").value = UPI_NAME;
-        $("setPrice").value = PRICE_INR;
+        $("setPriceStarter").value = STARTER_PRICE_USD;
+        $("setPriceUnlimited").value = UNLIMITED_PRICE_USD;
         $("setFree").value = FREE_CHARS;
         $("setGuestChars").value = GUEST_CHARS;
         $("setGuestListens").value = GUEST_LISTENS;
@@ -1714,9 +1932,13 @@
   });
   $("ownerApply").addEventListener("click", function(){
     UPI_ID = $("setUpi").value.trim();
+    var pp = $("setPaypal").value.trim();
+    if (pp) PAYPAL_EMAIL = pp;
     UPI_NAME = $("setUpiName").value.trim() || "AI Voice";
-    var price = parseInt($("setPrice").value, 10);
-    if (price > 0) PRICE_INR = price;
+    var priceStarter = parseFloat($("setPriceStarter").value);
+    if (priceStarter > 0) STARTER_PRICE_USD = priceStarter;
+    var priceUnlimited = parseFloat($("setPriceUnlimited").value);
+    if (priceUnlimited > 0) UNLIMITED_PRICE_USD = priceUnlimited;
     var free = parseInt($("setFree").value, 10);
     if (free >= 100) FREE_CHARS = free;
     var guestChars = parseInt($("setGuestChars").value, 10);
@@ -1727,9 +1949,9 @@
     renderPayment();
     updatePlan();
     var st = $("ownerApplyStatus");
-    st.textContent = UPI_ID
-      ? "Settings applied ✅ Your scanner (QR) is ready in Plans & Upgrade — scan it yourself to verify."
-      : "Settings applied ✅ No UPI ID was entered, so the scanner is not active yet.";
+    st.textContent = "Settings applied ✅ PayPal payments will go to " + PAYPAL_EMAIL + "." +
+      (UPI_ID ? " Your UPI scanner (QR) is also ready in Plans & Upgrade."
+              : " No UPI ID was entered, so the UPI scanner is not active yet.");
     st.className = "pay-status ok";
   });
 
@@ -2821,10 +3043,12 @@
     if (!currentUser){ pendingView = "generator"; showAuth("login"); return; }
     var raw = textEl.value.trim();
     if (!raw){ setStatus("Enter some text first.", "err"); textEl.focus(); return; }
-    if (!unlimited){
-      if (freeUsed + raw.length > FREE_CHARS){
-        setStatus("Free Plan limit reached (" +
-          Math.max(0, FREE_CHARS - freeUsed) + " characters left). Get Unlimited to generate as much as you like.", "err");
+    if (currentPlan !== "unlimited"){
+      var limit = planLimit();
+      if (freeUsed + raw.length > limit){
+        setStatus(planDisplayName() + " limit reached (" +
+          Math.max(0, limit - freeUsed).toLocaleString("en-US") +
+          " characters left). Upgrade — $10 for 50,000 characters or $20 for Unlimited.", "err");
         openPayCard();
         return;
       }
@@ -3288,6 +3512,25 @@
   $("guestLoginBtn").addEventListener("click", function(){ startFlow("generator"); });
   renderGuestVoices();
   updateGuestMeta();
+  // Coming back from PayPal checkout
+  var ppResult = new URLSearchParams(window.location.search).get("paypal");
+  if (ppResult === "success" || ppResult === "cancel"){
+    try { history.replaceState(null, "", window.location.pathname); } catch(e){}
+    var ppStatus = $("payStatus");
+    if (ppResult === "success"){
+      ppStatus.textContent = "PayPal payment received ✅ Send your PayPal transaction ID " +
+        "to the seller — you will get an activation code, enter it here to turn on your plan.";
+      ppStatus.className = "pay-status ok";
+      $("authSub").textContent = "PayPal payment received ✅ Log in, then enter the " +
+        "activation code the seller sends you in Plans & Upgrade.";
+    } else {
+      ppStatus.textContent = "PayPal payment was cancelled — nothing was charged. " +
+        "You can try again any time.";
+      ppStatus.className = "pay-status err";
+    }
+    pendingView = "plans";
+    if (currentUser) showDash("plans"); else showAuth("login");
+  }
 })();
 </script>
 </body>
