@@ -1,77 +1,3030 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Voice — Bangla &amp; Hindi Text to Voice</title>
-<meta name="description" content="Natural Bangla and Hindi male and female voices. Listen free, log in for long text and MP3 download.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<script>
+  // Start in the phone/computer's own mode; Settings can switch it after that.
+  document.documentElement.setAttribute("data-theme",
+    window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark" : "light");
+</script>
+<link rel="icon" href="data:,">
+<title>AI Voice — English / Bangla / Hindi Text to Voice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,Arial,sans-serif;background:linear-gradient(160deg,#2a0a5e,#6d28d9);color:#fff;min-height:100vh}
-  .wrap{max-width:860px;margin:0 auto;padding:24px 16px 48px}
-  h1{font-size:34px;margin:12px 0 4px} p.sub{opacity:.85;margin:0 0 20px}
-  .card{background:rgba(255,255,255,.96);color:#1f1633;border-radius:18px;padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
-  textarea{width:100%;min-height:130px;border:1px solid #ddd;border-radius:12px;padding:12px;font-size:17px}
-  .voices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
-  .voice{border:2px solid #e5e0f5;border-radius:14px;padding:12px;cursor:pointer;background:#faf8ff;transition:transform .15s,border-color .15s}
-  .voice:hover{transform:translateY(-2px)} .voice.sel{border-color:#7c3aed;background:#f1eaff}
-  .voice b{display:block;font-size:17px} .voice span{font-size:13px;color:#6b6285}
-  button{background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:0;border-radius:12px;padding:14px 22px;font-size:17px;cursor:pointer;transition:transform .15s}
-  button:hover{transform:translateY(-2px)} button:active{transform:scale(.97)} button:disabled{opacity:.6}
-  audio{width:100%;margin-top:14px} .msg{margin-top:10px;font-size:14px;color:#b91c1c;min-height:18px}
-  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px}
-  a.dl{display:none;background:#111827;color:#fff;text-decoration:none;border-radius:12px;padding:14px 18px}
+  :root{
+    color-scheme:light;
+    --bg:#f4f1fd; --card:#ffffff; --ink:#17122b; --muted:#6b6480;
+    --line:#e6def7; --indigo:#7c3aed; --indigo-dark:#5b21b6; --indigo-soft:#ede9fe;
+    --black:#17181c; --red:#c0392b; --red-soft:#fbeae8; --orange-soft:#fdf0e4;
+    --shadow:0 12px 34px rgba(25,27,80,.09);
+    --hero-glow-1:#ddd0fb; --hero-glow-2:#ede9fe;
+  }
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#14101f; --card:#1e1930; --ink:#f2eefc; --muted:#a79fc0;
+    --line:#352b52; --indigo:#a78bfa; --indigo-dark:#8b5cf6; --indigo-soft:#2e2450;
+    --black:#f2f2ef; --red:#e06a5b; --red-soft:#3a201c; --orange-soft:#38291a;
+    --shadow:0 12px 34px rgba(0,0,0,.4);
+    --hero-glow-1:#3b2a6b; --hero-glow-2:#2e2450;
+  }
+  body,.card,.topnav,.sidebar,.feature,.price-card,.home-hero,.voice-card,
+  .plan-bar,.creation,.compare div,.how .step{
+    transition:background-color .25s ease,color .25s ease,border-color .25s ease}
+  @media (prefers-reduced-motion: reduce){
+    body,.card,.topnav,.sidebar,.feature,.price-card,.home-hero,.voice-card,
+    .plan-bar,.creation,.compare div,.how .step{transition:none}
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Hind Siliguri","Noto Sans Devanagari",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  main{max-width:1180px;margin:0 auto;padding:18px 16px 44px}
+  .hero{
+    border-radius:28px;color:#fff;text-align:center;
+    background:linear-gradient(165deg,#8b9bef 0%,#4a4bd8 52%,#2c2ea8 100%);
+    padding:30px 22px 0;overflow:hidden;margin-bottom:18px;
+  }
+  .hero .badge{
+    display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+    color:#fff;border-radius:999px;padding:4px 16px;font-size:14px;font-weight:600;margin-bottom:14px;
+  }
+  .hero h1{font-size:34px;line-height:1.3;margin:0 0 8px;font-weight:600}
+  .hero p{margin:0 auto;max-width:520px;font-size:16.5px;line-height:1.6;color:rgba(255,255,255,.88)}
+  .hero-wave{display:flex;align-items:flex-end;gap:5px;height:52px;margin-top:22px}
+  .hero-wave i{flex:1;background:rgba(255,255,255,.32);border-radius:6px 6px 0 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:24px;
+        box-shadow:var(--shadow);padding:22px}
+  label.lbl{display:block;font-size:16px;font-weight:600;color:var(--muted);margin:0 0 10px}
+  .seg{display:inline-flex;gap:4px;border:1px solid var(--line);border-radius:999px;
+       padding:4px;margin-bottom:22px;background:var(--card)}
+  .seg button{
+    border:0;background:transparent;color:var(--ink);cursor:pointer;
+    font:inherit;font-size:18px;font-weight:600;border-radius:999px;
+    min-height:48px;padding:8px 30px;
+  }
+  .seg button[aria-pressed="true"]{background:var(--black);color:var(--bg)}
+  .voice-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+  .voice-card{
+    border:1.5px solid var(--line);border-radius:20px;padding:16px 16px 12px;
+    background:var(--card);display:flex;flex-direction:column;align-items:flex-start;gap:10px;
+  }
+  .voice-card.selected{border-color:var(--indigo);background:var(--indigo-soft)}
+  .voice-play{
+    width:72px;height:72px;border-radius:50%;border:0;cursor:pointer;padding:0;
+    display:flex;align-items:center;justify-content:center;flex:none;
+  }
+  .voice-play span{
+    width:36px;height:36px;border-radius:50%;background:#fff;color:#17181c;
+    display:flex;align-items:center;justify-content:center;font-size:15px;
+    box-shadow:0 2px 10px rgba(20,22,60,.25);
+  }
+  .hue-blue{background:radial-gradient(circle at 32% 28%,#c3cdf5,#7d8fe8 58%,#4a5fd0)}
+  .hue-pink{background:radial-gradient(circle at 32% 28%,#f3cdd9,#e29bb6 58%,#c96a92)}
+  .hue-peach{background:radial-gradient(circle at 32% 28%,#f9dcc4,#f2b183 58%,#e07f4a)}
+  .hue-green{background:radial-gradient(circle at 32% 28%,#d3e6bd,#a3c47c 58%,#71984c)}
+  .voice-select{
+    border:0;background:none;cursor:pointer;font:inherit;color:var(--ink);
+    text-align:left;padding:2px 0 4px;width:100%;
+  }
+  .vname{display:block;font-size:20px;font-weight:700;line-height:1.3}
+  .vplace{display:block;font-size:14.5px;color:var(--muted);line-height:1.45}
+  .vtag{display:none;font-size:14px;font-weight:700;color:var(--indigo);margin-top:3px}
+  .voice-card.selected .vtag{display:block}
+  .voice-note{color:var(--muted);font-size:14.5px;line-height:1.55;margin:6px 2px 22px}
+  .instr-wrap{margin-bottom:22px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .chips button{
+    font:inherit;font-size:15.5px;font-weight:600;cursor:pointer;min-height:44px;
+    padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink);
+  }
+  .chips button[aria-pressed="true"]{background:var(--black);border-color:var(--black);color:var(--bg)}
+  textarea{
+    width:100%;min-height:180px;resize:vertical;border:1.5px solid var(--line);
+    border-radius:18px;background:var(--card);color:var(--ink);
+    font:inherit;font-size:19px;line-height:1.65;padding:16px;
+  }
+  textarea.instruction{min-height:60px;font-size:17px}
+  textarea:focus{outline:2px solid var(--indigo);outline-offset:1px;border-color:var(--indigo)}
+  .instr-note{color:var(--muted);font-size:14.5px;line-height:1.55;margin:8px 2px 0}
+  .applied{display:none;background:var(--orange-soft);border-radius:12px;
+           padding:10px 12px;font-size:15.5px;line-height:1.55;margin:10px 0 0}
+  .applied.show{display:block}
+  .applied.warn{background:var(--red-soft)}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+       margin:10px 2px 0;color:var(--muted);font-size:14px;flex-wrap:wrap}
+  .clear-text{background:none;border:0;color:var(--red);font:inherit;font-size:15px;
+              font-weight:600;cursor:pointer;min-height:36px;padding:6px 4px}
+  .speed{display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .speed span{font-size:16px;font-weight:600;color:var(--muted)}
+  .speed .opts{display:flex;gap:8px;flex-wrap:wrap}
+  .speed button{
+    font:inherit;font-size:16px;font-weight:600;cursor:pointer;min-height:44px;
+    padding:8px 20px;border-radius:999px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink);
+  }
+  .speed button[aria-pressed="true"]{background:var(--indigo);border-color:var(--indigo);color:#fff}
+  .make{
+    width:100%;margin-top:22px;border:0;cursor:pointer;border-radius:999px;
+    background:var(--black);color:var(--bg);font:inherit;font-size:22px;font-weight:700;
+    min-height:62px;padding:14px;
+  }
+  .make:disabled{opacity:.55;cursor:wait}
+  .status{min-height:28px;margin:14px 2px 0;font-size:16.5px;line-height:1.5;color:var(--muted)}
+  .status.err{color:var(--red);font-weight:600}
+  .status.ok{color:var(--indigo);font-weight:600}
+  .player{margin-top:18px;display:none}
+  .player.show{display:block}
+  .player h2{font-size:21px;margin:0 0 4px}
+  .player .meta{color:var(--muted);font-size:15px;margin:0 0 14px;line-height:1.5}
+  .wave{display:flex;align-items:center;gap:4px;height:46px;margin:6px 0 14px}
+  .wave i{flex:1;background:var(--indigo);border-radius:3px;opacity:.3;height:22%}
+  .wave.playing i{opacity:.95;animation:bounce .9s ease-in-out infinite alternate}
+  .wave i:nth-child(3n){animation-delay:.15s}.wave i:nth-child(4n){animation-delay:.3s}
+  .wave i:nth-child(5n){animation-delay:.45s}.wave i:nth-child(2n){animation-delay:.6s}
+  @keyframes bounce{from{height:18%}to{height:96%}}
+  @media (prefers-reduced-motion: reduce){.wave.playing i{animation:none;height:55%}}
+  .bar{height:8px;border-radius:99px;background:var(--indigo-soft);overflow:hidden;margin-bottom:18px}
+  .bar i{display:block;height:100%;width:0;background:var(--indigo);border-radius:99px;transition:width .3s}
+  .actions{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px}
+  .actions button{
+    font:inherit;font-size:19px;font-weight:700;cursor:pointer;border-radius:999px;
+    min-height:58px;padding:12px 6px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink);
+  }
+  .actions .play{background:var(--indigo);border-color:var(--indigo);color:#fff}
+  .actions .save{border-color:var(--indigo);color:var(--indigo)}
+  .actions .del{background:var(--red-soft);border-color:var(--red);color:var(--red)}
+  .actions button:disabled{opacity:.5;cursor:wait}
+  .parts{margin-top:14px;display:none}
+  .parts.show{display:block}
+  .parts p{margin:0 0 8px;color:var(--muted);font-size:15px;line-height:1.5}
+  .parts a{
+    display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;margin:0 8px 8px 0;
+    border:1.5px solid var(--indigo);border-radius:999px;color:var(--indigo);
+    font-weight:600;font-size:16px;text-decoration:none;background:var(--indigo-soft);
+  }
+  .note{color:var(--muted);font-size:14.5px;line-height:1.6;margin:18px 4px 0;text-align:center}
+  .plan-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+    padding:14px 18px;margin-bottom:18px}
+  .plan-bar .plan-info{font-size:16px;line-height:1.55}
+  .plan-bar .plan-info strong{font-size:17px}
+  .plan-bar .plan-left{color:var(--muted);font-size:14.5px;display:block}
+  .plan-bar button{font:inherit;font-size:17px;font-weight:700;cursor:pointer;border:0;border-radius:999px;
+    background:var(--indigo);color:#fff;min-height:50px;padding:10px 24px}
+  .pay-card{display:none;margin-bottom:18px;text-align:center}
+  .pay-card.show{display:block}
+  .pay-card h2{font-size:24px;margin:0 0 6px}
+  .pay-card .price{font-size:34px;font-weight:700;color:var(--indigo);margin:4px 0}
+  .pay-card p{color:var(--muted);font-size:16px;line-height:1.65;margin:6px auto;max-width:520px}
+  .qr-box{width:230px;height:230px;margin:16px auto;border:2px dashed var(--line);border-radius:20px;
+    display:flex;align-items:center;justify-content:center;padding:14px;color:var(--muted);
+    font-size:15.5px;line-height:1.6;background:#fff}
+  .qr-box img,.qr-box canvas{max-width:100%}
+  .upi-btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:12px 30px;
+    border-radius:999px;background:var(--black);color:var(--bg);font-size:18px;font-weight:700;
+    text-decoration:none;margin:4px 0 18px}
+  .upi-btn.disabled{opacity:.45;pointer-events:none}
+  .code-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+  .code-row input{font:inherit;font-size:17px;padding:12px 16px;border:1.5px solid var(--line);
+    border-radius:999px;background:var(--card);color:var(--ink);min-height:52px;width:min(280px,100%);
+    text-align:center;text-transform:uppercase}
+  .code-row button{font:inherit;font-size:17px;font-weight:700;cursor:pointer;border:0;border-radius:999px;
+    background:var(--indigo);color:#fff;min-height:52px;padding:12px 26px}
+  .pay-status{min-height:26px;font-size:16px;margin:12px 0 0;color:var(--muted)}
+  .pay-status.ok{color:var(--indigo);font-weight:700}
+  .pay-status.err{color:var(--red);font-weight:600}
+  .steps{text-align:left;max-width:520px;margin:18px auto 4px;padding:0;list-style:none;counter-reset:step}
+  .steps li{counter-increment:step;display:flex;gap:12px;align-items:flex-start;
+    font-size:16px;line-height:1.6;margin-bottom:12px}
+  .steps li::before{content:counter(step);flex:none;width:30px;height:30px;border-radius:50%;
+    background:var(--indigo);color:#fff;font-weight:700;display:flex;align-items:center;
+    justify-content:center;font-size:15px;margin-top:1px}
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:560px;margin:18px auto 6px;text-align:left}
+  .compare div{border:1.5px solid var(--line);border-radius:18px;padding:14px 16px}
+  .compare div.pro{border-color:var(--indigo);background:var(--indigo-soft)}
+  .compare h3{margin:0 0 8px;font-size:17px}
+  .compare ul{margin:0;padding-left:18px;font-size:15px;line-height:1.65;color:var(--muted)}
+  .compare .pro ul{color:var(--ink)}
+  .close-pay{background:none;border:0;color:var(--muted);font:inherit;font-size:15.5px;
+    font-weight:600;cursor:pointer;min-height:44px;padding:8px 14px;margin-top:8px}
+  @media (max-width:480px){.compare{grid-template-columns:1fr}}
+  .edge-note{
+    background:var(--orange-soft);border:1.5px solid #e8b07d;border-radius:18px;
+    padding:14px 16px;font-size:16px;line-height:1.65;margin:0 0 18px;
+  }
+  .edge-note strong{color:var(--ink)}
+  /* ===== AI Voice purple design: nav / home / dashboard ===== */
+  .topnav{position:sticky;top:0;z-index:20;background:var(--card);
+    border-bottom:1px solid var(--line)}
+  .topnav-in{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;
+    align-items:center;gap:18px;flex-wrap:wrap}
+  .logo{display:flex;align-items:center;gap:9px;font-size:22px;font-weight:700;color:var(--ink);
+    background:none;border:0;cursor:pointer;font-family:inherit;padding:4px 0}
+  .logo svg{flex:none}
+  .nav-links{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+  .nav-links button{background:none;border:0;font:inherit;font-size:16px;font-weight:600;
+    color:var(--ink);cursor:pointer;min-height:44px;padding:8px 13px;border-radius:999px}
+  .nav-links button:hover{background:var(--indigo-soft)}
+  .btn{font:inherit;font-size:16px;font-weight:700;cursor:pointer;border-radius:12px;
+    min-height:46px;padding:10px 22px;border:1.5px solid var(--indigo);
+    background:var(--card);color:var(--indigo)}
+  .btn.primary{background:linear-gradient(135deg,#8b5cf6,#6d28d9);border-color:transparent;color:#fff}
+  .btn.primary:hover{background:linear-gradient(135deg,#7c3aed,#5b21b6)}
+  .user-chip{display:none;align-items:center;gap:10px;font-weight:700;font-size:16px}
+  .user-chip.show{display:flex}
+  .avatar{width:38px;height:38px;border-radius:50%;flex:none;color:#fff;font-weight:700;
+    background:linear-gradient(135deg,#8b5cf6,#5b21b6);display:flex;align-items:center;justify-content:center}
+  .home-hero{background:var(--card);border:1px solid var(--line);border-radius:28px;
+    box-shadow:var(--shadow);padding:44px 40px;display:grid;grid-template-columns:1.1fr .9fr;
+    gap:24px;align-items:center;overflow:hidden;position:relative}
+  .home-hero::after{content:"";position:absolute;right:-120px;top:-80px;width:520px;height:520px;
+    border-radius:50%;background:radial-gradient(circle,var(--hero-glow-1) 0%,var(--hero-glow-2) 55%,transparent 72%);z-index:0}
+  .home-hero>*{position:relative;z-index:1}
+  .pill{display:inline-block;background:var(--indigo-soft);color:var(--indigo-dark);
+    border-radius:999px;padding:6px 16px;font-size:15px;font-weight:700;margin-bottom:18px}
+  .home-hero h1{font-size:46px;line-height:1.18;margin:0 0 16px;font-weight:700;letter-spacing:-.5px}
+  .home-hero p{font-size:18px;line-height:1.65;color:var(--muted);margin:0 0 26px;max-width:520px}
+  .home-hero .btn{font-size:18px;min-height:56px;padding:14px 30px;border-radius:14px}
+  .mic-art{display:flex;justify-content:center}
+  .feature-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0}
+  .feature{background:var(--card);border:1px solid var(--line);border-radius:20px;
+    padding:20px;display:flex;gap:14px;align-items:flex-start}
+  .feature .fic{width:48px;height:48px;border-radius:50%;flex:none;background:var(--indigo-soft);
+    color:var(--indigo);display:flex;align-items:center;justify-content:center}
+  .feature h3{margin:2px 0 4px;font-size:17.5px}
+  .feature p{margin:0;color:var(--muted);font-size:15px;line-height:1.55}
+  .section-title{text-align:center;font-size:30px;margin:34px 0 20px}
+  .how{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:12px;align-items:center}
+  .how .step{background:var(--card);border:1px solid var(--line);border-radius:20px;
+    padding:26px 18px 20px;text-align:center;position:relative}
+  .how .num{width:34px;height:34px;border-radius:50%;margin:0 auto 12px;color:#fff;font-weight:700;
+    background:linear-gradient(135deg,#8b5cf6,#6d28d9);display:flex;align-items:center;justify-content:center}
+  .how h3{margin:0 0 6px;font-size:18px}
+  .how p{margin:0;color:var(--muted);font-size:15px;line-height:1.55}
+  .how .arrow{color:var(--indigo);font-size:22px;font-weight:700}
+  .pricing{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:820px;margin:0 auto}
+  .price-card{background:var(--card);border:1.5px solid var(--line);border-radius:24px;padding:26px}
+  .price-card.pro{border-color:var(--indigo);background:linear-gradient(180deg,var(--indigo-soft),var(--card) 70%)}
+  .price-card h3{margin:0 0 6px;font-size:20px}
+  .price-card .amt{font-size:36px;font-weight:700;color:var(--indigo);margin:6px 0 12px}
+  .price-card ul{margin:0 0 20px;padding-left:19px;line-height:1.75;font-size:16px;color:var(--muted)}
+  .price-card.pro ul{color:var(--ink)}
+  .help-card{max-width:820px;margin:0 auto}
+  .help-card p{font-size:16.5px;line-height:1.7;color:var(--muted);margin:0 0 12px}
+  .help-card strong{color:var(--ink)}
+  .auth-wrap{max-width:460px;margin:26px auto}
+  .auth-wrap h2{font-size:27px;margin:0 0 6px;text-align:center}
+  .auth-wrap .sub{text-align:center;color:var(--muted);font-size:16px;margin:0 0 20px;line-height:1.6}
+  .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;border:1px solid var(--line);
+    border-radius:999px;padding:4px;margin-bottom:20px}
+  .auth-tabs button{border:0;background:transparent;font:inherit;font-size:17px;font-weight:700;
+    color:var(--ink);cursor:pointer;border-radius:999px;min-height:48px}
+  .auth-tabs button[aria-pressed="true"]{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:15.5px;font-weight:600;color:var(--muted);margin-bottom:7px}
+  .field input{width:100%;font:inherit;font-size:17px;padding:13px 16px;border:1.5px solid var(--line);
+    border-radius:14px;background:var(--card);color:var(--ink);min-height:52px}
+  .field input:focus{outline:2px solid var(--indigo);outline-offset:1px;border-color:var(--indigo)}
+  .pass-wrap{position:relative}
+  .pass-wrap input{padding-right:56px}
+  .pass-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    width:44px;height:44px;border:0;border-radius:50%;background:transparent;
+    color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .pass-eye:hover{background:var(--indigo-soft);color:var(--indigo)}
+  .pass-eye:focus-visible{outline:2px solid var(--indigo);outline-offset:1px}
+  .pass-eye .eye-off{display:none}
+  .pass-eye[aria-pressed="true"] .eye-on{display:none}
+  .pass-eye[aria-pressed="true"] .eye-off{display:block}
+  .auth-wrap .btn{width:100%;min-height:56px;font-size:18px;border-radius:14px}
+  .auth-note{text-align:center;color:var(--muted);font-size:14px;line-height:1.6;margin:14px 0 0}
+  .dash{display:grid;grid-template-columns:238px 1fr;gap:18px;align-items:start}
+  .sidebar{background:var(--card);border:1px solid var(--line);border-radius:24px;
+    box-shadow:var(--shadow);padding:16px 12px;position:sticky;top:78px}
+  .sidebar button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;
+    background:none;border:0;font:inherit;font-size:16.5px;font-weight:600;color:var(--ink);
+    cursor:pointer;border-radius:13px;min-height:50px;padding:11px 14px;margin-bottom:4px}
+  .sidebar button:hover{background:var(--indigo-soft)}
+  .sidebar button[aria-current="page"]{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff}
+  .sidebar svg{flex:none}
+  .dash-main{min-width:0}
+  .dash-head{margin:2px 2px 16px}
+  .dash-head h2{font-size:28px;margin:0 0 4px}
+  .dash-head p{margin:0;color:var(--muted);font-size:16px;line-height:1.55}
+  .creation{display:flex;align-items:center;gap:14px;background:var(--card);
+    border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+  .creation .cplay{width:50px;height:50px;border-radius:50%;flex:none;border:0;cursor:pointer;
+    background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;font-size:17px}
+  .creation .cinfo{min-width:0;flex:1}
+  .creation .ctitle{font-weight:700;font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .creation .cmeta{color:var(--muted);font-size:14px;margin-top:2px}
+  .empty{color:var(--muted);font-size:16.5px;line-height:1.65;text-align:center;padding:30px 16px}
+  .owner-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .stat{background:var(--indigo-soft);border-radius:18px;padding:18px;text-align:center}
+  .stat .sv{font-size:30px;font-weight:700;color:var(--indigo-dark)}
+  .stat .sl{color:var(--muted);font-size:14.5px;margin-top:3px}
+  /* ===== Settings: Light / Dark mode ===== */
+  .theme-toggle{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .theme-toggle button{
+    font:inherit;font-size:17px;font-weight:700;cursor:pointer;min-height:58px;
+    padding:12px 10px;border-radius:14px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink);
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,
+               color .18s ease,border-color .18s ease}
+  .theme-toggle button:hover{transform:translateY(-2px);
+    box-shadow:0 10px 22px rgba(109,40,217,.28)}
+  .theme-toggle button:active{transform:scale(.96)}
+  .theme-toggle button[aria-pressed="true"]{
+    background:linear-gradient(135deg,#8b5cf6,#6d28d9);border-color:transparent;
+    color:#fff;box-shadow:0 6px 16px rgba(109,40,217,.30)}
+  .theme-toggle svg{flex:none}
+  @media (prefers-reduced-motion: reduce){
+    .theme-toggle button{transition:none}
+    .theme-toggle button:hover{transform:none}
+  }
+  /* ===== Email OTP verification ===== */
+  .otp-demo{background:var(--orange-soft);border-radius:12px;padding:11px 14px;
+    font-size:15px;line-height:1.6;text-align:center;margin:0 0 16px}
+  .otp-demo strong{display:block;font-size:24px;font-weight:700;letter-spacing:6px;
+    color:var(--indigo);margin-top:2px}
+  .otp-boxes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:16px}
+  .otp-boxes input{
+    width:100%;font:inherit;font-size:24px;font-weight:700;text-align:center;
+    padding:10px 0;min-height:58px;border:1.5px solid var(--line);border-radius:14px;
+    background:var(--card);color:var(--ink)}
+  .otp-boxes input:focus{outline:2px solid var(--indigo);outline-offset:1px;
+    border-color:var(--indigo)}
+  .otp-status{min-height:26px;font-size:16px;line-height:1.55;text-align:center;
+    margin:12px 0 0;color:var(--muted)}
+  .otp-status.err{color:var(--red);font-weight:600}
+  .otp-status.ok{color:var(--indigo);font-weight:700}
+  .otp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    flex-wrap:wrap;margin-top:8px}
+  .otp-row button{background:none;border:0;font:inherit;font-size:15.5px;font-weight:700;
+    color:var(--indigo);cursor:pointer;min-height:44px;padding:8px 6px}
+  .otp-row button:disabled{color:var(--muted);cursor:wait}
+  .otp-row .otp-back{color:var(--muted);font-weight:600}
+  @media (max-width:480px){.otp-boxes{gap:6px}.otp-boxes input{font-size:21px;min-height:54px}}
+  .seg button[aria-pressed="true"],.chips button[aria-pressed="true"]{
+    background:linear-gradient(135deg,#8b5cf6,#6d28d9);border-color:transparent;color:#fff}
+  .make{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border-radius:16px}
+  .make:hover{background:linear-gradient(135deg,#7c3aed,#5b21b6)}
+  .upi-btn{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff}
+  .hero-btns{display:flex;gap:12px;flex-wrap:wrap}
+  .guest-card{margin:20px 0}
+  .guest-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .guest-head h2{font-size:28px;margin:0 0 6px}
+  .guest-head p{margin:0;color:var(--muted);font-size:16px;line-height:1.6;max-width:640px}
+  .guest-badge{flex:none;background:var(--indigo-soft);color:var(--indigo-dark);
+    border-radius:999px;padding:7px 16px;font-size:14.5px;font-weight:700}
+  .guest-card .seg{margin:20px 0 18px}
+  .guest-card textarea{min-height:110px}
+  .guest-make{margin-top:16px}
+  .guest-login-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    flex-wrap:wrap;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+  .guest-login-row p{margin:0;color:var(--muted);font-size:15.5px;line-height:1.55}
+  /* ===== Button animations ===== */
+  button{-webkit-tap-highlight-color:transparent}
+  .btn,.make,.seg button,.chips button,.speed button,.actions button,
+  .sidebar button,.nav-links button,.auth-tabs button,.plan-bar button,
+  .code-row button,.creation .cplay,.voice-play,.logo,.close-pay,.clear-text{
+    transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,
+               color .18s ease,border-color .18s ease,opacity .18s ease}
+  .btn:hover,.make:hover:not(:disabled),.seg button:hover,.chips button:hover,
+  .speed button:hover,.actions button:hover,.plan-bar button:hover,
+  .code-row button:hover,.logo:hover{
+    transform:translateY(-2px);box-shadow:0 10px 22px rgba(109,40,217,.28)}
+  .sidebar button:hover,.nav-links button:hover,.auth-tabs button:hover{
+    transform:translateY(-1px)}
+  .voice-play:hover,.creation .cplay:hover{
+    transform:scale(1.08);box-shadow:0 10px 24px rgba(109,40,217,.35)}
+  .voice-play span{transition:transform .18s ease}
+  .voice-play:hover span{transform:scale(1.12)}
+  .btn:active,.make:active:not(:disabled),.seg button:active,.chips button:active,
+  .speed button:active,.actions button:active,.sidebar button:active,
+  .nav-links button:active,.auth-tabs button:active,.plan-bar button:active,
+  .code-row button:active,.creation .cplay:active,.voice-play:active,.logo:active{
+    transform:scale(.96);box-shadow:0 4px 12px rgba(109,40,217,.22)}
+  .btn,.make{position:relative;overflow:hidden}
+  .btn.primary::after,.make::after{
+    content:"";position:absolute;top:0;left:-80%;width:55%;height:100%;
+    background:linear-gradient(105deg,transparent,rgba(255,255,255,.45),transparent);
+    transform:skewX(-20deg);transition:left .55s ease;pointer-events:none}
+  .btn.primary:hover::after,.make:hover:not(:disabled)::after{left:125%}
+  .make:disabled{animation:btnPulse 1.1s ease-in-out infinite}
+  @keyframes btnPulse{0%,100%{opacity:.55}50%{opacity:.9}}
+  .seg button[aria-pressed="true"],.chips button[aria-pressed="true"],
+  .speed button[aria-pressed="true"],.auth-tabs button[aria-pressed="true"]{
+    box-shadow:0 6px 16px rgba(109,40,217,.30)}
+  .voice-select .vname{transition:color .18s ease}
+  .voice-select:hover .vname{color:var(--indigo)}
+  button:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){
+    .btn,.make,.seg button,.chips button,.speed button,.actions button,
+    .sidebar button,.nav-links button,.auth-tabs button,.plan-bar button,
+    .code-row button,.creation .cplay,.voice-play,.voice-play span,.logo{
+      transition:none}
+    .btn:hover,.make:hover,.seg button:hover,.chips button:hover,.speed button:hover,
+    .actions button:hover,.sidebar button:hover,.nav-links button:hover,
+    .voice-play:hover,.creation .cplay:hover,.logo:hover{transform:none}
+    .btn.primary::after,.make::after{display:none}
+    .make:disabled{animation:none}
+  }
+  @media (max-width:860px){.hero-btns{justify-content:center}}
+  footer{text-align:center;color:var(--muted);font-size:14.5px;padding:10px 16px 34px;line-height:1.6}
+  @media (max-width:860px){
+    .home-hero{grid-template-columns:1fr;padding:30px 22px;text-align:center}
+    .home-hero p{margin-inline:auto}
+    .home-hero h1{font-size:34px}
+    .feature-row{grid-template-columns:1fr}
+    .how{grid-template-columns:1fr}
+    .how .arrow{transform:rotate(90deg);justify-self:center}
+    .pricing{grid-template-columns:1fr}
+    .dash{grid-template-columns:1fr}
+    .sidebar{position:static;display:grid;grid-template-columns:1fr 1fr;padding:10px;gap:4px}
+    .sidebar button{width:100%;margin-bottom:0;font-size:15px;padding:10px 11px;gap:8px}
+    .nav-links{display:none}
+    .owner-grid{grid-template-columns:1fr}
+  }
+  @media (max-width:480px){
+    .hero h1{font-size:27px}
+    .card{padding:18px 16px}
+    .voice-play{width:60px;height:60px}
+    .actions{grid-template-columns:1fr 1fr}
+    .actions .play{grid-column:1/-1}
+    textarea{font-size:18px;min-height:160px}
+    .seg{max-width:100%}
+    .seg button{padding:8px 17px;font-size:16.5px}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>AI Voice</h1>
-  <p class="sub">Natural Bangla &amp; Hindi voices — male and female. Works in every browser.</p>
-  <div class="card">
-    <div class="voices" id="voices"></div>
-    <textarea id="text" placeholder="Type Bangla or Hindi text here...">এক গ্রামে একটা চালাক শিয়াল থাকত। সে প্রতিদিন মুরগির খামারের পাশ দিয়ে ঘুরে বেড়াত আর ভাবত, আজ কীভাবে মুরগি ধরব।</textarea>
-    <div class="row">
-      <button id="go">Generate Voice</button>
-      <a class="dl" id="dl" download="voice.mp3">Save MP3</a>
+<header class="topnav">
+  <div class="topnav-in">
+    <button type="button" class="logo" id="logoBtn" aria-label="AI Voice home">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="2" y="11" width="3.4" height="8" rx="1.7" fill="#7c3aed"/><rect x="8" y="6" width="3.4" height="18" rx="1.7" fill="#7c3aed"/><rect x="14" y="2" width="3.4" height="26" rx="1.7" fill="#6d28d9"/><rect x="20" y="8" width="3.4" height="14" rx="1.7" fill="#7c3aed"/><rect x="25" y="12" width="3.4" height="6" rx="1.7" fill="#a78bfa"/></svg>
+      AI Voice
+    </button>
+    <nav class="nav-links" aria-label="Main menu">
+      <button type="button" data-nav="home">Home</button>
+      <button type="button" data-nav="features">Features</button>
+      <button type="button" data-nav="pricing">Pricing</button>
+      <button type="button" data-nav="help">Help</button>
+    </nav>
+    <div id="authButtons">
+      <button type="button" class="btn" id="navLogin">Log In</button>
+      <button type="button" class="btn primary" id="navSignup">Sign Up</button>
     </div>
-    <audio id="player" controls></audio>
-    <div class="msg" id="msg"></div>
+    <div class="user-chip" id="userChip">
+      <span class="avatar" id="userAvatar">A</span>
+      <span id="userName"></span>
+    </div>
   </div>
-</div>
+</header>
+<main>
+  <!-- ===== Home page ===== -->
+  <section id="homeView">
+    <div class="home-hero">
+      <div>
+        <span class="pill">✦ Free AI Voice Generator</span>
+        <h1>Convert Text to Realistic AI Voice</h1>
+        <p>Turn English, Bangla and Hindi text into natural, human-like voice — male and female
+           voices, with emotion and correct pronunciation. Listen free without logging in,
+           start free with an account, or go unlimited for text as long as you like.</p>
+        <div class="hero-btns">
+          <button type="button" class="btn primary" id="getStarted">Get Started Free →</button>
+          <button type="button" class="btn" id="guestTryBtn">▶ Listen Free — No Login</button>
+        </div>
+      </div>
+      <div class="mic-art" aria-hidden="true">
+        <svg width="300" height="280" viewBox="0 0 300 280">
+          <g fill="#a78bfa">
+            <rect x="8" y="118" width="7" height="34" rx="3.5"/><rect x="24" y="104" width="7" height="62" rx="3.5"/>
+            <rect x="40" y="90" width="7" height="90" rx="3.5"/><rect x="56" y="108" width="7" height="54" rx="3.5"/>
+            <rect x="72" y="122" width="7" height="26" rx="3.5"/>
+            <rect x="221" y="122" width="7" height="26" rx="3.5"/><rect x="237" y="108" width="7" height="54" rx="3.5"/>
+            <rect x="253" y="90" width="7" height="90" rx="3.5"/><rect x="269" y="104" width="7" height="62" rx="3.5"/>
+            <rect x="285" y="118" width="7" height="34" rx="3.5"/>
+          </g>
+          <defs><linearGradient id="micg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#5b21b6"/>
+          </linearGradient></defs>
+          <rect x="112" y="28" width="76" height="128" rx="38" fill="url(#micg)"/>
+          <g stroke="#ede9fe" stroke-width="7" stroke-linecap="round">
+            <line x1="132" y1="66" x2="168" y2="66"/><line x1="132" y1="90" x2="168" y2="90"/>
+            <line x1="132" y1="114" x2="158" y2="114"/>
+          </g>
+          <path d="M92 118 a58 58 0 0 0 116 0" fill="none" stroke="#6d28d9" stroke-width="11" stroke-linecap="round"/>
+          <line x1="150" y1="176" x2="150" y2="222" stroke="#6d28d9" stroke-width="11" stroke-linecap="round"/>
+          <line x1="112" y1="232" x2="188" y2="232" stroke="#6d28d9" stroke-width="11" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ===== Guest free try: listen without logging in ===== -->
+    <section class="card guest-card" id="guestTry" aria-label="Listen free without logging in">
+      <div class="guest-head">
+        <div>
+          <h2>Listen Free — No Login Needed</h2>
+          <p id="guestIntro">Tap any voice to hear it, or type a short line and listen free —
+             no account needed. Log in when you want longer text and MP3 saving.</p>
+        </div>
+        <span class="guest-badge" id="guestBadge">Free for guests</span>
+      </div>
+
+      <label class="lbl" id="guestLangLbl" style="margin-top:20px">Choose language</label>
+      <div class="seg" role="group" aria-labelledby="guestLangLbl">
+        <button type="button" id="guestLangEn" aria-pressed="true">English</button>
+        <button type="button" id="guestLangBn" aria-pressed="false">Bangla</button>
+        <button type="button" id="guestLangHi" aria-pressed="false">Hindi</button>
+      </div>
+
+      <label class="lbl" id="guestVoiceLbl">Tap a voice to hear it free</label>
+      <div class="voice-grid" id="guestVoiceGrid" role="group" aria-labelledby="guestVoiceLbl"></div>
+      <p class="voice-note">Voice previews are free for everyone — no login, no limit.</p>
+
+      <label class="lbl" for="guestText">Or type your own short line and listen</label>
+      <textarea id="guestText" lang="en" maxlength="200">Hello! You can listen to voices here for free, without logging in.</textarea>
+      <div class="row">
+        <span id="guestCount"></span>
+        <span id="guestLeft"></span>
+      </div>
+      <button type="button" class="make guest-make" id="guestListen">▶ Listen Free</button>
+      <p class="status" id="guestStatus" role="status" aria-live="polite"></p>
+
+      <div class="guest-login-row">
+        <p>Want longer text, emotion styles and MP3 saving?<br>
+           Create a free account — it takes a few seconds.</p>
+        <button type="button" class="btn primary" id="guestLoginBtn">Log In / Sign Up Free</button>
+      </div>
+    </section>
+
+    <div class="feature-row" id="features">
+      <div class="feature">
+        <span class="fic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
+        <div><h3>Fast &amp; Free</h3><p>Generate voice in seconds — start with the free plan.</p></div>
+      </div>
+      <div class="feature">
+        <span class="fic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M7 7v10M17 7v10M3 10v4M21 10v4"/></svg></span>
+        <div><h3>Multiple Voices</h3><p>2 female + 2 male voices in each language — 12 voices in all.</p></div>
+      </div>
+      <div class="feature">
+        <span class="fic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg></span>
+        <div><h3>English, Bangla &amp; Hindi</h3><p>Correct pronunciation, emotion instructions and MP3 saving — all in one place.</p></div>
+      </div>
+    </div>
+
+    <h2 class="section-title">How It Works</h2>
+    <div class="how">
+      <div class="step"><div class="num">1</div><h3>Listen Free First</h3><p>Hear the voices without logging in, then sign up free for more.</p></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="step"><div class="num">2</div><h3>Enter Your Text</h3><p>Type or paste your text, pick a voice and emotion.</p></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="step"><div class="num">3</div><h3>Generate Voice</h3><p>Listen first, then save as MP3 and use it anywhere.</p></div>
+    </div>
+
+    <h2 class="section-title" id="pricing">Pricing</h2>
+    <div class="pricing">
+      <div class="price-card">
+        <h3>Free Plan</h3>
+        <div class="amt">₹0</div>
+        <ul>
+          <li>Listen free without logging in — short lines, every voice</li>
+          <li>Up to 1,500 characters of voice in total after login</li>
+          <li>English, Bangla and Hindi</li>
+        </ul>
+        <button type="button" class="btn" data-start>Start Free</button>
+      </div>
+      <div class="price-card pro">
+        <h3>Unlimited Plan</h3>
+        <div class="amt" id="homePrice">₹99</div>
+        <ul>
+          <li>No character limit at all</li>
+          <li>Even 1–1.5 hours of text works</li>
+          <li>Generate and save as often as you like</li>
+          <li>Pay by PhonePe / Google Pay scanner</li>
+        </ul>
+        <button type="button" class="btn primary" data-start-plans>Get Unlimited</button>
+      </div>
+    </div>
+
+    <h2 class="section-title" id="help">Help</h2>
+    <div class="card help-card">
+      <p><strong>Can I listen without logging in?</strong> Yes — in “Listen Free — No Login
+         Needed” on this page, tap any voice to hear it, or type a short line and press
+         “Listen Free”. Log in for longer text, emotion styles and MP3 saving.</p>
+      <p><strong>How do I generate a voice?</strong> Sign up or log in with your email,
+         verify the 6-digit code, then in the dashboard enter your text, pick a voice and
+         press “Generate Voice”. Listen first, and save the MP3 if you like it.
+         Light Mode and Dark Mode are in Settings inside the dashboard.</p>
+      <p><strong>Which browsers does it work in?</strong> All of them — Chrome, Edge, Firefox
+         and Safari, on phone and computer. The natural voice is tried first everywhere;
+         if a browser blocks it, the best built-in voice is used automatically.</p>
+      <p><strong>How does Unlimited activate?</strong> Pay with the scanner in Plans &amp; Upgrade
+         and send the screenshot to the seller — enter the activation code you receive and
+         Unlimited turns on instantly.</p>
+    </div>
+  </section>
+
+  <!-- ===== Log in / Sign up ===== -->
+  <section id="authView" hidden>
+    <div class="card auth-wrap">
+      <h2 id="authTitle">Welcome Back</h2>
+      <p class="sub" id="authSub">Log in to open your dashboard — generate and listen to voices there.</p>
+      <div class="auth-tabs" id="authTabs" role="group" aria-label="Log in or sign up">
+        <button type="button" id="tabLogin" aria-pressed="true">Log In</button>
+        <button type="button" id="tabSignup" aria-pressed="false">Sign Up</button>
+      </div>
+      <form id="authForm">
+        <div class="field" id="nameField" hidden>
+          <label for="authName">Your name</label>
+          <input type="text" id="authName" autocomplete="name" placeholder="e.g. MD Salim">
+        </div>
+        <div class="field">
+          <label for="authEmail">Email</label>
+          <input type="email" id="authEmail" autocomplete="email" required placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="authPass">Password</label>
+          <div class="pass-wrap">
+            <input type="password" id="authPass" autocomplete="current-password" required minlength="4" placeholder="••••••••">
+            <button type="button" class="pass-eye" id="togglePass" aria-label="Show password" aria-pressed="false" title="Show password">
+              <svg class="eye-on" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-off" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.6A10.8 10.8 0 0 1 12 4.5c6.5 0 10 7.5 10 7.5a17.6 17.6 0 0 1-3.3 3.9M6.6 6.9A16.9 16.9 0 0 0 2 12s3.5 7.5 10 7.5c1.2 0 2.3-.3 3.3-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn primary" id="authSubmit">Log In</button>
+      </form>
+      <form id="otpPanel" hidden>
+        <p class="otp-demo">Email sending turns on when the site goes live on the server.
+           Until then, your verification code is shown here:
+           <strong id="otpCodeShown">------</strong></p>
+        <div class="otp-boxes" id="otpBoxes" role="group" aria-label="6-digit verification code">
+          <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Digit 1">
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2">
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 3">
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 4">
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 5">
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 6">
+        </div>
+        <button type="submit" class="btn primary" id="otpVerify">Verify Code</button>
+        <p class="otp-status" id="otpStatus" role="status" aria-live="polite"></p>
+        <div class="otp-row">
+          <button type="button" class="otp-back" id="otpBack">← Change email</button>
+          <button type="button" id="otpResend" disabled>Resend code</button>
+        </div>
+      </form>
+      <p class="auth-note" id="authNote">Your login stays in this session on this device — log in again after closing the page.</p>
+    </div>
+  </section>
+
+  <!-- ===== Dashboard ===== -->
+  <section id="dashView" hidden>
+    <div class="dash">
+      <aside class="sidebar" aria-label="Dashboard menu">
+        <button type="button" data-dash="generator" aria-current="page">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          Voice Generator</button>
+        <button type="button" data-dash="creations">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          My Creations</button>
+        <button type="button" data-dash="plans">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8l4 4 5-6 5 6 4-4v10H3z"/></svg>
+          Plans &amp; Upgrade</button>
+        <button type="button" data-dash="owner">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
+          Owner Dashboard</button>
+        <button type="button" data-dash="settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>
+          Settings</button>
+        <button type="button" id="logoutBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+          Logout</button>
+      </aside>
+      <div class="dash-main">
+        <div id="view-plans" hidden>
+          <div class="dash-head">
+            <h2>Plans &amp; Upgrade</h2>
+            <p>Limited on Free, no limits at all on Unlimited.</p>
+          </div>
+  <section class="card pay-card show" id="payCard" aria-label="Unlimited plan payment">
+    <h2>Unlimited Plan</h2>
+    <div class="price" id="payPrice"></div>
+    <p>Text as long as you like, as many voices as you like — no limits.
+       Pay with the scanner using PhonePe, Google Pay, Paytm or any UPI app.</p>
+    <div class="compare">
+      <div>
+        <h3>Free Plan</h3>
+        <ul>
+          <li>Up to 1,500 characters of voice in total</li>
+          <li>Free preview of every voice</li>
+          <li>English, Bangla and Hindi</li>
+        </ul>
+      </div>
+      <div class="pro">
+        <h3>Unlimited Plan</h3>
+        <ul>
+          <li>No character limit at all</li>
+          <li>Even 1–1.5 hours of text works</li>
+          <li>Generate and save as often as you like</li>
+        </ul>
+      </div>
+    </div>
+    <div class="qr-box" id="qrBox">The UPI scanner will appear here</div>
+    <a class="upi-btn disabled" id="upiBtn" href="#">Pay with UPI App</a>
+    <ol class="steps">
+      <li>Scan the QR code above, or tap the UPI button to pay.</li>
+      <li>Send the payment screenshot to the seller — you will receive your activation code.</li>
+      <li>Enter the code below and the Unlimited Plan turns on instantly.</li>
+    </ol>
+    <div class="code-row">
+      <input type="text" id="activationCode" placeholder="Enter activation code"
+             autocomplete="off" autocapitalize="characters" aria-label="Activation code">
+      <button type="button" id="activateBtn">Activate</button>
+    </div>
+    <p class="pay-status" id="payStatus" role="status" aria-live="polite"></p>
+    <button type="button" class="close-pay" id="closePay">Buy later — generate voice now</button>
+  </section>
+        </div>
+
+        <div id="view-generator">
+          <div class="dash-head">
+            <h2>AI Voice Generator</h2>
+            <p>Convert your text into natural and realistic voice — in English, Bangla and Hindi.</p>
+          </div>
+          <p class="edge-note" id="edgeNote" hidden></p>
+          <div class="plan-bar" id="planBar">
+            <div class="plan-info">
+              <strong id="planName">Free Plan</strong>
+              <span class="plan-left" id="planLeft"></span>
+            </div>
+            <button type="button" id="openPay">Get Unlimited</button>
+          </div>
+
+  <section class="card" aria-label="Voice generator">
+    <label class="lbl" id="langLbl">Choose language</label>
+    <div class="seg" role="group" aria-labelledby="langLbl">
+      <button type="button" id="langEn" aria-pressed="true">English</button>
+      <button type="button" id="langBn" aria-pressed="false">Bangla</button>
+      <button type="button" id="langHi" aria-pressed="false">Hindi</button>
+    </div>
+
+    <label class="lbl" id="voiceLbl">Choose a voice — tap one to hear its preview</label>
+    <div class="voice-grid" id="voiceGrid" role="group" aria-labelledby="voiceLbl"></div>
+    <p class="voice-note" id="voiceNote"></p>
+
+    <div class="instr-wrap">
+      <label class="lbl" for="instruction">Tell us how the voice should sound</label>
+      <div class="chips" id="chips" role="group" aria-label="Ready-made instructions"></div>
+      <textarea class="instruction" id="instruction" rows="2" placeholder="Or write in your own words — e.g. slowly, with emotion, like telling a story, pause sometimes"></textarea>
+      <p class="instr-note">Write in English, Bangla or Hindi — pitch, speed, volume and pauses will follow your instruction.</p>
+      <p class="applied" id="appliedStyle" role="status" aria-live="polite"></p>
+    </div>
+
+    <label class="lbl" for="text" id="textLbl">Enter your text here</label>
+    <textarea id="text" lang="en">In a village there lived a clever fox. Every day he walked past the chicken farm and wondered, how will I catch a chicken today? One day he fell into a big trap. Everyone in the village laughed and said, cleverness does not always work.</textarea>
+    <div class="row">
+      <span id="count"></span>
+      <button type="button" class="clear-text" id="clearText">Clear text</button>
+    </div>
+    <p class="instr-note">Verb endings are corrected automatically for natural pronunciation — just write in normal spelling.</p>
+
+    <div class="speed">
+      <span id="speedLbl">Speed:</span>
+      <div class="opts" role="group" aria-labelledby="speedLbl">
+        <button type="button" data-speed="slow" aria-pressed="false">Slow</button>
+        <button type="button" data-speed="normal" aria-pressed="true">Normal</button>
+        <button type="button" data-speed="fast" aria-pressed="false">Fast</button>
+      </div>
+    </div>
+
+    <button type="button" class="make" id="make">Generate Voice</button>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card player" id="playerCard" aria-label="Generated voice">
+    <h2 id="playerTitle">Voice ready</h2>
+    <p class="meta" id="playerMeta"></p>
+    <div class="wave" id="wave" aria-hidden="true"></div>
+    <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+    <div class="actions">
+      <button type="button" class="play" id="playBtn">▶ Play</button>
+      <button type="button" class="save" id="saveBtn">Save MP3</button>
+      <button type="button" class="del" id="delBtn">Delete</button>
+    </div>
+    <div class="parts" id="parts"></div>
+  </section>
+
+  <p class="note">The Free Plan covers a limited number of characters; Unlimited has no limit. Listen first — save the MP3 if you like it, or delete and generate again.</p>
+        </div>
+
+        <div id="view-creations" hidden>
+          <div class="dash-head">
+            <h2>My Creations</h2>
+            <p>Voices you generate in this session will appear here.</p>
+          </div>
+          <div id="creationList">
+            <p class="empty">No voices generated yet.<br>Create your first one in the Voice Generator.</p>
+          </div>
+        </div>
+
+        <div id="view-owner" hidden>
+          <div class="dash-head">
+            <h2>Owner Dashboard</h2>
+            <p>Change the price, free limit and payment scanner here — changes apply instantly.</p>
+          </div>
+          <section class="card" id="ownerGate">
+            <div class="field">
+              <label for="ownerPin">Owner PIN</label>
+              <input type="password" id="ownerPin" inputmode="numeric" placeholder="Enter PIN">
+            </div>
+            <button type="button" class="btn primary" id="ownerUnlock">Open Dashboard</button>
+            <p class="pay-status" id="ownerStatus" role="status" aria-live="polite"></p>
+          </section>
+          <section class="card" id="ownerPanel" hidden>
+            <div class="owner-grid" style="margin-bottom:20px">
+              <div class="stat"><div class="sv" id="statGen">0</div><div class="sl">Voices generated this session</div></div>
+              <div class="stat"><div class="sv" id="statChars">0</div><div class="sl">Free characters used</div></div>
+              <div class="stat"><div class="sv" id="statPlan">Free</div><div class="sl">Current plan</div></div>
+              <div class="stat"><div class="sv" id="statPrice">₹99</div><div class="sl">Unlimited price</div></div>
+            </div>
+            <div class="field">
+              <label for="setUpi">Your UPI ID (the scanner is generated from this)</label>
+              <input type="text" id="setUpi" placeholder="e.g. name@okhdfcbank / number@paytm">
+            </div>
+            <div class="field">
+              <label for="setUpiName">Name shown on payment</label>
+              <input type="text" id="setUpiName" placeholder="AI Voice">
+            </div>
+            <div class="owner-grid">
+              <div class="field">
+                <label for="setPrice">Unlimited price (₹)</label>
+                <input type="number" id="setPrice" min="1" step="1">
+              </div>
+              <div class="field">
+                <label for="setFree">Free plan character limit</label>
+                <input type="number" id="setFree" min="100" step="100">
+              </div>
+            </div>
+            <div class="owner-grid">
+              <div class="field">
+                <label for="setGuestChars">Guest (no login) characters per listen</label>
+                <input type="number" id="setGuestChars" min="20" step="10">
+              </div>
+              <div class="field">
+                <label for="setGuestListens">Guest free listens per session</label>
+                <input type="number" id="setGuestListens" min="1" step="1">
+              </div>
+            </div>
+            <button type="button" class="btn primary" id="ownerApply">Apply Settings</button>
+            <p class="pay-status" id="ownerApplyStatus" role="status" aria-live="polite"></p>
+            <p class="auth-note" style="text-align:left">Settings apply to this session. To make them
+               permanent for everyone, share the UPI ID, price and PIN and they will be built into the page.</p>
+          </section>
+        </div>
+
+        <div id="view-settings" hidden>
+          <div class="dash-head">
+            <h2>Settings</h2>
+            <p>Your account, plan and appearance.</p>
+          </div>
+          <section class="card">
+            <div class="field"><label>Name</label><input type="text" id="setName" readonly></div>
+            <div class="field"><label>Email</label><input type="email" id="setEmail" readonly></div>
+            <div class="field"><label>Plan</label><input type="text" id="setPlan" readonly></div>
+            <div class="field">
+              <label id="themeLbl">Appearance</label>
+              <div class="theme-toggle" role="group" aria-labelledby="themeLbl">
+                <button type="button" id="themeLight" aria-pressed="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+                  Light Mode</button>
+                <button type="button" id="themeDark" aria-pressed="false">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+                  Dark Mode</button>
+              </div>
+            </div>
+            <button type="button" class="btn" id="settingsLogout">Logout</button>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>AI Voice — natural English, Bangla &amp; Hindi voice generator. Works in all browsers: Chrome, Edge, Firefox and Safari.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
-var VOICES=[
- ["Tanisha","Bangla • Female"],["Nabanita","Bangla • Female"],
- ["Bashkar","Bangla • Male"],["Pradeep","Bangla • Male"],
- ["Swara","Hindi • Female"],["Anjali","Hindi • Female"],
- ["Madhur","Hindi • Male"],["Arjun","Hindi • Male"]];
-var SAMPLE={"Tanisha":"আমি তনিশা, বাংলায় কথা বলছি।","Nabanita":"আমি নবনীতা, বাংলায় কথা বলছি।",
- "Bashkar":"আমি ভাস্কর, বাংলায় কথা বলছি।","Pradeep":"আমি প্রদীপ, বাংলায় কথা বলছি।",
- "Swara":"मैं स्वरा हूँ, हिंदी में बोल रही हूँ।","Anjali":"मैं अंजली हूँ, हिंदी में बोल रही हूँ।",
- "Madhur":"मैं मधुर हूँ, हिंदी में बोल रहा हूँ।","Arjun":"मैं अर्जुन हूँ, हिंदी में बोल रहा हूँ।"};
-var selected="Bashkar", box=document.getElementById("voices");
-VOICES.forEach(function(v){
-  var d=document.createElement("div"); d.className="voice"+(v[0]===selected?" sel":"");
-  d.innerHTML="<b>"+v[0]+"</b><span>"+v[1]+" • tap to listen</span>";
-  d.onclick=function(){ selected=v[0];
-    box.querySelectorAll(".voice").forEach(function(x){x.classList.remove("sel")});
-    d.classList.add("sel"); speak(SAMPLE[v[0]], v[0]); };
-  box.appendChild(d);
-});
-function speak(text, voice){
-  var msg=document.getElementById("msg"); msg.textContent="";
-  return fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({text:text,voice:voice})})
-  .then(function(r){ if(!r.ok) return r.json().then(function(e){throw new Error(e.error||r.status)});
-    return r.blob(); })
-  .then(function(b){ var url=URL.createObjectURL(b);
-    var p=document.getElementById("player"); p.src=url; p.play();
-    var dl=document.getElementById("dl"); dl.href=url; dl.style.display="inline-block"; })
-  .catch(function(e){ msg.textContent=e.message; });
-}
-document.getElementById("go").onclick=function(){
-  var b=this; b.disabled=true; b.textContent="Generating...";
-  speak(document.getElementById("text").value, selected)
-    .finally(function(){ b.disabled=false; b.textContent="Generate Voice"; });
-};
+(function(){
+  "use strict";
+
+  // ===== Plan settings (seller edits these) =====
+  var UPI_ID = "";            // Add your UPI ID to activate the scanner, e.g. name@okhdfcbank
+  var UPI_NAME = "Text to Voice";
+  var PRICE_INR = 99;         // Unlimited plan price (INR)
+  var FREE_CHARS = 1500;      // Total free-plan characters
+  var GUEST_CHARS = 200;      // Characters per listen without logging in
+  var GUEST_LISTENS = 5;      // Free guest listens (own text) per session; previews unlimited
+  // SHA-256 hash of the activation code (the code itself is not in the page).
+  // After payment the seller sends the code; entering it activates Unlimited.
+  var ACTIVATION_HASHES = [
+    "38a362d62cb5f208d4b870750ba3bb106b7ab10d4da64258070a0e34f8a9ce2d"
+  ];
+  var unlimited = false, freeUsed = 0;
+
+  var SAMPLES = {
+    en: "In a village there lived a clever fox. Every day he walked past the chicken farm and wondered, how will I catch a chicken today? One day he fell into a big trap. Everyone in the village laughed and said, cleverness does not always work.",
+    bn: "এক গ্রামে একটা চালাক শিয়াল থাকত। সে প্রতিদিন মুরগির খামারের পাশ দিয়ে ঘুরে বেড়াত আর ভাবত, আজ কীভাবে মুরগি ধরব। একদিন সে বড় একটা ফাঁদে পড়ে গেল। গ্রামের সবাই হেসে বলল, চালাকি সবসময় কাজ করে না।",
+    hi: "एक गाँव में एक चालाक लोमड़ी रहती थी। वह हर दिन मुर्गियों के बाड़े के पास घूमती और सोचती, आज मुर्गी कैसे पकड़ूँ। एक दिन वह एक बड़े जाल में फँस गई। गाँव वाले हँसकर बोले, चालाकी हर बार काम नहीं करती।"
+  };
+  // Microsoft neural voices (natural, correct pronunciation).
+  // Tried first in every browser; if blocked, the browser's own best
+  // Bangla/Hindi voice (then the standard voice) takes over automatically.
+  // Named natural voices, like the big voice studios: pick a person, hear a sample.
+  var VOICES = {
+    en: [
+      { name: "Neerja", gender: "female", place: "Female voice • India", hue: "blue",
+        id: "en-IN, NeerjaNeural", fallback: "en-US, AriaNeural" },
+      { name: "Aria", gender: "female", place: "Female voice • USA", hue: "pink",
+        id: "en-US, AriaNeural", fallback: "en-IN, NeerjaNeural" },
+      { name: "Prabhat", gender: "male", place: "Male voice • India", hue: "peach",
+        id: "en-IN, PrabhatNeural", fallback: "en-US, GuyNeural" },
+      { name: "Guy", gender: "male", place: "Male voice • USA", hue: "green",
+        id: "en-US, GuyNeural", fallback: "en-IN, PrabhatNeural" }
+    ],
+    bn: [
+      { name: "Tanisha",  gender: "female", place: "Female voice • India",     hue: "blue",
+        bnName: "তনিশা", id: "bn-IN, TanishaaNeural", fallback: "bn-BD, NabanitaNeural" },
+      { name: "Nabanita", gender: "female", place: "Female voice • Bangladesh", hue: "pink",
+        bnName: "নবনীতা", id: "bn-BD, NabanitaNeural", fallback: "bn-IN, TanishaaNeural" },
+      { name: "Bashkar", gender: "male",   place: "Male voice • India",     hue: "peach",
+        bnName: "ভাস্কর", id: "bn-IN, BashkarNeural",  fallback: "bn-BD, PradeepNeural" },
+      { name: "Pradeep", gender: "male",   place: "Male voice • Bangladesh", hue: "green",
+        bnName: "প্রদীপ", id: "bn-BD, PradeepNeural",  fallback: "bn-IN, BashkarNeural" }
+    ],
+    hi: [
+      { name: "Swara", gender: "female", place: "Female voice • India", hue: "blue",
+        hiName: "स्वरा", pitchHz: 0,
+        id: "hi-IN, SwaraNeural",  fallback: "hi-IN, SwaraNeural" },
+      { name: "Anjali", gender: "female", place: "Female voice • second tone", hue: "pink",
+        hiName: "अंजलि", pitchHz: 16,
+        id: "hi-IN, SwaraNeural",  fallback: "hi-IN, SwaraNeural" },
+      { name: "Madhur", gender: "male",   place: "Male voice • India", hue: "peach",
+        hiName: "मधुर", pitchHz: 0,
+        id: "hi-IN, MadhurNeural", fallback: "hi-IN, MadhurNeural" },
+      { name: "Arjun", gender: "male",   place: "Male voice • second tone", hue: "green",
+        hiName: "अर्जुन", pitchHz: -16,
+        id: "hi-IN, MadhurNeural", fallback: "hi-IN, MadhurNeural" }
+    ]
+  };
+  var LANG_NAMES = { en: "English", bn: "Bangla", hi: "Hindi" };
+  function previewText(voice){
+    if (lang === "en")
+      return "Hello! I am " + voice.name + ". I will read your text just like this.";
+    if (lang === "hi"){
+      return voice.gender === "female"
+        ? "नमस्ते! मैं " + voice.hiName + " हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगी।"
+        : "नमस्ते! मैं " + voice.hiName + " हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगा।";
+    }
+    return "আসসালামু আলাইকুম! আমি " + (voice.bnName || voice.name) +
+           "। আপনার লেখা আমি এভাবেই পড়ে শোনাব।";
+  }
+  function currentVoice(){ return VOICES[lang][voiceIndex]; }
+  // Natural-voice attempts: chosen voice, standard audio, nearest voice.
+  // A male voice with no second voice to fall back to gets one retry, so a
+  // single dropped connection does not drop him to the deepened fallback
+  // (which sounds far worse than the female fallback does).
+  function neuralAttempts(voice){
+    var attempts = [{ vid: voice.id, fmt: audioFormat }];
+    if (voice.fallback !== voice.id)
+      attempts.push({ vid: voice.fallback, fmt: FORMAT_LO });
+    return attempts;
+  }
+  function neuralTimeout(voice, base){
+    return 90000;
+  }
+  var IS_EDGE = /Edg\/|EdgA\/|EdgiOS\//.test(navigator.userAgent || "");
+
+  var lang = "en", gender = "female", speed = "normal", voiceIndex = 0;
+  var effectiveVoiceId = null;  // voice that actually answered (fallback aware)
+  var FORMAT_HI = "audio-24khz-96kbitrate-mono-mp3";
+  var FORMAT_LO = "audio-24khz-48kbitrate-mono-mp3";
+  var audioFormat = FORMAT_HI;  // clearer audio; drops to FORMAT_LO if refused
+  var instructionStyle = null;  // parsed from the instruction box (set below)
+  var appliedStyle = null;      // snapshot used by the voice already made
+  var breaksOk = true;          // SSML <break> pauses accepted by the service
+  var parts = [];        // {text, engine:"neural"|"google", blob, blobUrl, remoteUrl, ready}
+  var engine = null;     // "neural" | "local" | "google" | "mixed"
+  var localChunks = [];  // sentence chunks spoken by the browser's own voice
+  var localVoice = null; // browser voice snapshot used by the made voice
+  var localGen = 0;      // cancels pending browser-voice utterances
+  var cur = 0, playing = false, waiting = false, loadedIndex = -1;
+  var genId = 0, generating = false, generationDone = null;
+  var audio = new Audio();
+  audio.preload = "auto";
+
+  var $ = function(id){ return document.getElementById(id); };
+  var textEl=$("text"), statusEl=$("status"), makeBtn=$("make"),
+      playerCard=$("playerCard"), playerTitle=$("playerTitle"),
+      playBtn=$("playBtn"), saveBtn=$("saveBtn"), delBtn=$("delBtn"),
+      wave=$("wave"), barFill=$("barFill"), playerMeta=$("playerMeta"),
+      partsEl=$("parts"), countEl=$("count"), voiceNote=$("voiceNote"),
+      instructionEl=$("instruction"), chipsEl=$("chips"), appliedEl=$("appliedStyle"),
+      voiceGrid=$("voiceGrid");
+
+  for (var i=0;i<36;i++){ var b=document.createElement("i"); wave.appendChild(b); }
+
+  // ---- Plan / payment ----
+  function updatePlan(){
+    $("planName").textContent = unlimited ? "Unlimited Plan ✅" : "Free Plan";
+    $("planLeft").textContent = unlimited
+      ? "No limits — generate as much as you like."
+      : Math.max(0, FREE_CHARS - freeUsed) + " / " + FREE_CHARS +
+        " characters left. Voice previews are always free.";
+    $("openPay").textContent = unlimited ? "View Plan" : "Get Unlimited";
+    $("homePrice").textContent = "₹" + PRICE_INR;
+    $("payPrice").textContent = "₹" + PRICE_INR;
+    var planLabel = unlimited ? "Unlimited Plan" : "Free Plan";
+    if ($("setPlan")) $("setPlan").value = planLabel;
+    if ($("statPlan")) $("statPlan").textContent = unlimited ? "Unlimited" : "Free";
+    if ($("statPrice")) $("statPrice").textContent = "₹" + PRICE_INR;
+    if ($("statChars")) $("statChars").textContent = freeUsed;
+    var freeLi = document.querySelector(".compare li");
+    if (freeLi) freeLi.textContent = "Up to " + FREE_CHARS + " characters of voice in total";
+  }
+  function openPayCard(){
+    if (currentUser) showDash("plans");
+    else { pendingView = "plans"; showAuth("signup"); }
+  }
+  $("openPay").addEventListener("click", openPayCard);
+  $("closePay").addEventListener("click", function(){ showDash("generator"); });
+  function sha256Hex(text){
+    if (!window.crypto || !crypto.subtle) return Promise.reject(new Error("no crypto"));
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
+      .then(function(buf){
+        return Array.prototype.map.call(new Uint8Array(buf), function(byte){
+          return byte.toString(16).padStart(2, "0");
+        }).join("");
+      });
+  }
+  function tryActivate(){
+    var status = $("payStatus");
+    var code = $("activationCode").value.trim().toUpperCase();
+    if (!code){
+      status.textContent = "Enter your activation code first.";
+      status.className = "pay-status err";
+      return;
+    }
+    sha256Hex(code).then(function(hash){
+      if (ACTIVATION_HASHES.indexOf(hash) >= 0){
+        unlimited = true;
+        updatePlan();
+        status.textContent = "Unlimited Plan activated ✅ Generate voice from text as long as you like.";
+        status.className = "pay-status ok";
+        setStatus("Unlimited Plan active ✅ Enter your text and press Generate Voice.", "ok");
+      } else {
+        status.textContent = "That code does not match. Enter the exact code the seller sent after payment.";
+        status.className = "pay-status err";
+      }
+    }).catch(function(){
+      status.textContent = "Could not verify the code. Reload the page and try again.";
+      status.className = "pay-status err";
+    });
+  }
+  $("activateBtn").addEventListener("click", tryActivate);
+  $("activationCode").addEventListener("keydown", function(ev){
+    if (ev.key === "Enter") tryActivate();
+  });
+  function renderPayment(){
+    var qrBox = $("qrBox"), upiBtn = $("upiBtn");
+    if (!UPI_ID){
+      qrBox.textContent = "Scanner not active yet — add a UPI ID in the Owner Dashboard and the QR will appear here.";
+      upiBtn.href = "#";
+      upiBtn.classList.add("disabled");
+      return;
+    }
+    var upiUrl = "upi://pay?pa=" + encodeURIComponent(UPI_ID) +
+      "&pn=" + encodeURIComponent(UPI_NAME) +
+      "&am=" + PRICE_INR + "&cu=INR&tn=" + encodeURIComponent("Text to Voice Unlimited");
+    upiBtn.href = upiUrl;
+    upiBtn.classList.remove("disabled");
+    if (window.QRCode){
+      qrBox.textContent = "";
+      new QRCode(qrBox, { text: upiUrl, width: 200, height: 200,
+                          correctLevel: QRCode.CorrectLevel.M });
+    } else {
+      qrBox.textContent = "UPI ID: " + UPI_ID;
+    }
+  }
+  renderPayment();
+  updatePlan();
+
+  // ===== App shell: home / log in / dashboard / owner control =====
+  var currentUser = null, pendingView = "generator", authMode = "login";
+  var genCount = 0;
+  var OWNER_PIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
+  function showOnly(id){
+    if (id !== "homeView") stopGuest();
+    ["homeView","authView","dashView"].forEach(function(v){
+      $(v).hidden = v !== id;
+    });
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+  function showHome(anchor){
+    showOnly("homeView");
+    if (anchor){
+      var el = $(anchor);
+      if (el) setTimeout(function(){ el.scrollIntoView({behavior:"smooth"}); }, 60);
+    }
+  }
+  function showAuth(mode){
+    resetOtpPanel();
+    setAuthMode(mode || "login");
+    showOnly("authView");
+  }
+  function showDash(view){
+    if (!currentUser){ pendingView = view || "generator"; showAuth("login"); return; }
+    showOnly("dashView");
+    ["generator","creations","plans","owner","settings"].forEach(function(v){
+      $("view-" + v).hidden = v !== view;
+    });
+    document.querySelectorAll("[data-dash]").forEach(function(btn){
+      if (btn.getAttribute("data-dash") === view) btn.setAttribute("aria-current","page");
+      else btn.removeAttribute("aria-current");
+    });
+  }
+  function setAuthMode(mode){
+    authMode = mode;
+    $("tabLogin").setAttribute("aria-pressed", mode === "login" ? "true" : "false");
+    $("tabSignup").setAttribute("aria-pressed", mode === "signup" ? "true" : "false");
+    $("nameField").hidden = mode !== "signup";
+    $("authTitle").textContent = mode === "signup" ? "Create Free Account" : "Welcome Back";
+    $("authSubmit").textContent = mode === "signup" ? "Sign Up & Start" : "Log In";
+    $("authPass").setAttribute("autocomplete",
+      mode === "signup" ? "new-password" : "current-password");
+    resetPassVisibility();
+  }
+  $("tabLogin").addEventListener("click", function(){ setAuthMode("login"); });
+  $("tabSignup").addEventListener("click", function(){ setAuthMode("signup"); });
+  $("navLogin").addEventListener("click", function(){
+    pendingView = "generator"; showAuth("login");
+  });
+  $("navSignup").addEventListener("click", function(){
+    pendingView = "generator"; showAuth("signup");
+  });
+  $("logoBtn").addEventListener("click", function(){ showHome(); });
+  document.querySelectorAll("[data-nav]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var target = btn.getAttribute("data-nav");
+      showHome(target === "home" ? null : target);
+    });
+  });
+  function startFlow(view){
+    pendingView = view;
+    if (currentUser) showDash(view); else showAuth("signup");
+  }
+  $("getStarted").addEventListener("click", function(){ startFlow("generator"); });
+  document.querySelectorAll("[data-start]").forEach(function(btn){
+    btn.addEventListener("click", function(){ startFlow("generator"); });
+  });
+  document.querySelectorAll("[data-start-plans]").forEach(function(btn){
+    btn.addEventListener("click", function(){ startFlow("plans"); });
+  });
+  document.querySelectorAll("[data-dash]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      showDash(btn.getAttribute("data-dash"));
+    });
+  });
+  $("authForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var email = $("authEmail").value.trim();
+    var name = $("authName").value.trim() ||
+      email.split("@")[0].replace(/[._-]+/g, " ");
+    startOtp(name, email);
+  });
+  function logout(){
+    currentUser = null;
+    stopAudio(); stopPreview();
+    $("userChip").classList.remove("show");
+    $("authButtons").hidden = false;
+    $("authPass").value = "";
+    resetPassVisibility();
+    resetOtpPanel();
+    showHome();
+  }
+  $("logoutBtn").addEventListener("click", logout);
+  $("settingsLogout").addEventListener("click", logout);
+
+  // ===== Settings: Light / Dark mode =====
+  var manualTheme = false;
+  function applyTheme(mode){
+    document.documentElement.setAttribute("data-theme", mode);
+    $("themeLight").setAttribute("aria-pressed", mode === "light" ? "true" : "false");
+    $("themeDark").setAttribute("aria-pressed", mode === "dark" ? "true" : "false");
+  }
+  applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+  $("themeLight").addEventListener("click", function(){
+    manualTheme = true; applyTheme("light");
+  });
+  $("themeDark").addEventListener("click", function(){
+    manualTheme = true; applyTheme("dark");
+  });
+  if (window.matchMedia){
+    var schemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    var onSchemeChange = function(e){
+      if (!manualTheme) applyTheme(e.matches ? "dark" : "light");
+    };
+    if (schemeQuery.addEventListener) schemeQuery.addEventListener("change", onSchemeChange);
+    else if (schemeQuery.addListener) schemeQuery.addListener(onSchemeChange);
+  }
+
+  // ===== Email OTP verification (after sign in / sign up) =====
+  var pendingAuth = null, otpCode = null, otpExpiresAt = 0, otpAttempts = 0, otpTimer = null;
+  var otpInputs = Array.prototype.slice.call(document.querySelectorAll("#otpBoxes input"));
+  function setOtpStatus(msg, kind){
+    var s = $("otpStatus");
+    s.textContent = msg || "";
+    s.className = "otp-status" + (kind ? " " + kind : "");
+  }
+  function clearOtpBoxes(){
+    otpInputs.forEach(function(input){ input.value = ""; });
+  }
+  function fillOtp(text){
+    var digits = String(text).replace(/\D/g, "").slice(0, 6);
+    otpInputs.forEach(function(input, idx){ input.value = digits.charAt(idx) || ""; });
+    otpInputs[Math.min(digits.length, 5)].focus();
+  }
+  function stopResendTimer(){
+    if (otpTimer){ clearInterval(otpTimer); otpTimer = null; }
+  }
+  function startResendTimer(){
+    stopResendTimer();
+    var left = 30, btn = $("otpResend");
+    btn.disabled = true;
+    btn.textContent = "Resend code (" + left + "s)";
+    otpTimer = setInterval(function(){
+      left--;
+      if (left <= 0){
+        stopResendTimer();
+        btn.disabled = false;
+        btn.textContent = "Resend code";
+      } else {
+        btn.textContent = "Resend code (" + left + "s)";
+      }
+    }, 1000);
+  }
+  function sendOtp(){
+    otpCode = String(Math.floor(100000 + Math.random() * 900000));
+    otpExpiresAt = Date.now() + 5 * 60 * 1000;
+    otpAttempts = 0;
+    $("otpCodeShown").textContent = otpCode;
+    clearOtpBoxes();
+    startResendTimer();
+  }
+  function startOtp(name, email){
+    pendingAuth = { name: name, email: email };
+    $("authForm").hidden = true;
+    $("authTabs").hidden = true;
+    $("authNote").hidden = true;
+    $("otpPanel").hidden = false;
+    $("authTitle").textContent = "Verify Your Email";
+    $("authSub").textContent =
+      "Enter the 6-digit code for " + email + " to finish signing in.";
+    setOtpStatus("");
+    sendOtp();
+    otpInputs[0].focus();
+  }
+  function resetOtpPanel(){
+    stopResendTimer();
+    pendingAuth = null;
+    otpCode = null;
+    $("otpPanel").hidden = true;
+    $("authForm").hidden = false;
+    $("authTabs").hidden = false;
+    $("authNote").hidden = false;
+    clearOtpBoxes();
+    setOtpStatus("");
+  }
+  function completeLogin(name, email){
+    currentUser = { name: name, email: email };
+    $("userName").textContent = name;
+    $("userAvatar").textContent = (name.charAt(0) || "A").toUpperCase();
+    $("userChip").classList.add("show");
+    $("authButtons").hidden = true;
+    $("setName").value = name;
+    $("setEmail").value = email;
+    updatePlan();
+    showDash(pendingView || "generator");
+  }
+  $("otpPanel").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    if (!pendingAuth) return;
+    var entered = otpInputs.map(function(input){ return input.value; }).join("");
+    if (entered.length < 6){
+      setOtpStatus("Please enter all 6 digits of the code.", "err");
+      return;
+    }
+    if (!otpCode){
+      setOtpStatus("This code is no longer valid. Tap Resend code for a new one.", "err");
+      return;
+    }
+    if (Date.now() > otpExpiresAt){
+      setOtpStatus("This code has expired. Tap Resend code for a new one.", "err");
+      return;
+    }
+    if (entered !== otpCode){
+      otpAttempts++;
+      clearOtpBoxes();
+      otpInputs[0].focus();
+      if (otpAttempts >= 5){
+        otpCode = null;
+        stopResendTimer();
+        $("otpResend").disabled = false;
+        $("otpResend").textContent = "Resend code";
+        setOtpStatus("Too many wrong tries. Tap Resend code for a new code.", "err");
+      } else {
+        var left = 5 - otpAttempts;
+        setOtpStatus("Wrong code — " + left + (left === 1 ? " try" : " tries") + " left.", "err");
+      }
+      return;
+    }
+    var auth = pendingAuth;
+    resetOtpPanel();
+    completeLogin(auth.name, auth.email);
+  });
+  $("otpResend").addEventListener("click", function(){
+    if (!pendingAuth) return;
+    sendOtp();
+    setOtpStatus("A new code is ready — enter it above.", "ok");
+    otpInputs[0].focus();
+  });
+  $("otpBack").addEventListener("click", function(){
+    resetOtpPanel();
+    setAuthMode(authMode);
+    $("authEmail").focus();
+  });
+  otpInputs.forEach(function(input, idx){
+    input.addEventListener("input", function(){
+      var digits = input.value.replace(/\D/g, "");
+      if (digits.length > 1){ fillOtp(digits); return; }
+      input.value = digits;
+      if (digits && idx < 5) otpInputs[idx + 1].focus();
+    });
+    input.addEventListener("keydown", function(ev){
+      if (ev.key === "Backspace" && !input.value && idx > 0){
+        otpInputs[idx - 1].focus();
+        otpInputs[idx - 1].value = "";
+      }
+    });
+    input.addEventListener("paste", function(ev){
+      ev.preventDefault();
+      var clip = ev.clipboardData || window.clipboardData;
+      fillOtp(clip ? clip.getData("text") : "");
+    });
+  });
+
+  // My Creations (this session)
+  function addCreation(raw){
+    genCount++;
+    if ($("statGen")) $("statGen").textContent = genCount;
+    var list = $("creationList");
+    var empty = list.querySelector(".empty");
+    if (empty) empty.remove();
+    var item = document.createElement("div");
+    item.className = "creation";
+    var play = document.createElement("button");
+    play.type = "button"; play.className = "cplay"; play.textContent = "▶";
+    play.setAttribute("aria-label", "Play this voice");
+    play.addEventListener("click", function(){
+      showDash("generator");
+      if (parts.length && !playing) playBtn.click();
+    });
+    var info = document.createElement("div");
+    info.className = "cinfo";
+    var title = document.createElement("div");
+    title.className = "ctitle";
+    title.textContent = raw.slice(0, 60);
+    var meta = document.createElement("div");
+    meta.className = "cmeta";
+    var now = new Date();
+    meta.textContent = LANG_NAMES[lang] + " • " +
+      currentVoice().name + " • " + raw.length + " characters • " +
+      now.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+    info.appendChild(title); info.appendChild(meta);
+    item.appendChild(play); item.appendChild(info);
+    list.insertBefore(item, list.firstChild);
+  }
+
+  // Owner dashboard: PIN, then customize UPI / price / free limit live
+  $("ownerUnlock").addEventListener("click", function(){
+    var pin = $("ownerPin").value.trim();
+    sha256Hex(pin).then(function(hash){
+      if (hash === OWNER_PIN_HASH){
+        $("ownerGate").hidden = true;
+        $("ownerPanel").hidden = false;
+        $("setUpi").value = UPI_ID;
+        $("setUpiName").value = UPI_NAME;
+        $("setPrice").value = PRICE_INR;
+        $("setFree").value = FREE_CHARS;
+        $("setGuestChars").value = GUEST_CHARS;
+        $("setGuestListens").value = GUEST_LISTENS;
+        updatePlan();
+      } else {
+        $("ownerStatus").textContent = "PIN does not match.";
+        $("ownerStatus").className = "pay-status err";
+      }
+    }).catch(function(){
+      $("ownerStatus").textContent = "Could not verify the PIN.";
+      $("ownerStatus").className = "pay-status err";
+    });
+  });
+  $("ownerApply").addEventListener("click", function(){
+    UPI_ID = $("setUpi").value.trim();
+    UPI_NAME = $("setUpiName").value.trim() || "AI Voice";
+    var price = parseInt($("setPrice").value, 10);
+    if (price > 0) PRICE_INR = price;
+    var free = parseInt($("setFree").value, 10);
+    if (free >= 100) FREE_CHARS = free;
+    var guestChars = parseInt($("setGuestChars").value, 10);
+    if (guestChars >= 20) GUEST_CHARS = guestChars;
+    var guestListens = parseInt($("setGuestListens").value, 10);
+    if (guestListens >= 1) GUEST_LISTENS = guestListens;
+    updateGuestMeta();
+    renderPayment();
+    updatePlan();
+    var st = $("ownerApplyStatus");
+    st.textContent = UPI_ID
+      ? "Settings applied ✅ Your scanner (QR) is ready in Plans & Upgrade — scan it yourself to verify."
+      : "Settings applied ✅ No UPI ID was entered, so the scanner is not active yet.";
+    st.className = "pay-status ok";
+  });
+
+  function setStatus(msg, kind){
+    statusEl.textContent = msg || "";
+    statusEl.className = "status" + (kind ? " " + kind : "");
+  }
+  function updateCount(){
+    countEl.textContent = textEl.value.trim().length + " characters";
+  }
+  textEl.addEventListener("input", updateCount);
+  updateCount();
+
+  function updateVoiceNote(){
+    voiceNote.textContent =
+      "Tap a voice to hear a preview. Original natural male and female voices — works in all browsers, Chrome included.";
+  }
+  function showEdgeNote(){
+    var note = $("edgeNote");
+    note.hidden = false;
+    note.innerHTML = "<strong>Works in all browsers.</strong> " +
+      "Chrome, Edge, Firefox and Safari, on phone and computer — the original " +
+      "natural male and female voices play in every browser. " +
+      "Generating, listening and saving always work.";
+  }
+  var previewAudio = new Audio();
+  var previewCache = {}, previewKey = null, previewLoadingKey = null, previewGen = 0;
+  function updatePreviewIcons(){
+    voiceGrid.querySelectorAll(".voice-play").forEach(function(btn){
+      var key = btn.getAttribute("data-key");
+      var speaking = !previewAudio.paused ||
+        ("speechSynthesis" in window && speechSynthesis.speaking);
+      btn.querySelector("span").textContent =
+        previewLoadingKey === key ? "…" :
+        (previewKey === key && speaking ? "⏸" : "▶");
+    });
+  }
+  var previewLocalGen = 0;
+  function stopPreview(){
+    previewGen++;
+    previewAudio.pause();
+    previewLocalGen++;
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    previewKey = null;
+    previewLoadingKey = null;
+    updatePreviewIcons();
+  }
+  previewAudio.addEventListener("ended", function(){
+    previewKey = null; updatePreviewIcons();
+  });
+  function playPreview(key, src, voice){
+    previewAudio.src = src;
+    var deep = src.indexOf("translate.google") >= 0 && voice.gender === "male";
+    var variant = src.indexOf("translate.google") >= 0
+      ? 1 + (voice.pitchHz || 0) / (deep ? 320 : 160) : 1;
+    previewAudio.playbackRate = (deep ? 0.78 : 1) * variant;
+    try { previewAudio.preservesPitch = !deep && variant === 1; } catch (e) {}
+    previewKey = key;
+    previewAudio.play().catch(function(){ previewKey = null; updatePreviewIcons(); });
+    updatePreviewIcons();
+  }
+  // ---- Browser's own voice (Chrome/Android/iOS) ----
+  // If the natural voice is blocked in a browser, the
+  // browser's built-in Bangla/Hindi voice (Google/Android) sounds far
+  // better than the plain translate voice, so prefer it for listening.
+  function ensureVoices(){
+    return new Promise(function(resolve){
+      if (!("speechSynthesis" in window)){ resolve([]); return; }
+      var voices = speechSynthesis.getVoices();
+      if (voices.length){ resolve(voices); return; }
+      var done = false;
+      var finish = function(){
+        if (done) return; done = true;
+        resolve(speechSynthesis.getVoices());
+      };
+      speechSynthesis.addEventListener("voiceschanged", finish, { once: true });
+      setTimeout(finish, 700);
+    });
+  }
+  function getLocalVoice(voice){
+    if (!("speechSynthesis" in window)) return null;
+    var locale = voice.id.split(",")[0].trim();
+    return pickLocalVoiceFrom(speechSynthesis.getVoices(), lang, voice.gender, locale);
+  }
+  function localProsody(voice, browserVoice, styleSnap){
+    var base = speed === "slow" ? 0.85 : speed === "fast" ? 1.12 : 0.97;
+    var rate = base * (1 + (styleSnap ? styleSnap.rate : 0) / 100);
+    var pitch = 1 + (styleSnap ? styleSnap.pitch : 0) / 100;
+    var heard = browserVoice ? genderOfVoiceName(browserVoice.name + " " + (browserVoice.voiceURI || "")) : null;
+    var deepen = voice.gender === "male" && heard !== "male";
+    // The second male tone (Arjun) is already deepened below, so its
+    // extra pitch shift is halved — otherwise it turns muddy and slow.
+    pitch *= 1 + (voice.pitchHz || 0) / (deepen ? 320 : 160);
+    // 0.70 (not 0.74): the female source is high-pitched, so a stronger
+    // drop is what actually lands in male range instead of sounding like
+    // a slightly lowered female voice.
+    if (deepen){ pitch *= 0.70; rate *= 0.96; }
+    if (voice.gender === "female" && heard === "male") pitch *= 1.18;
+    return {
+      deepen: deepen,
+      rate: Math.max(0.5, Math.min(1.6, rate)),
+      pitch: Math.max(0.5, Math.min(1.7, pitch)),
+      volume: Math.max(0.15, Math.min(1, 1 + (styleSnap ? styleSnap.vol : 0) / 100))
+    };
+  }
+  // Chrome on computer ignores the pitch setting for its Google network
+  // voices, so a "male" preview there came out as the unchanged female
+  // voice. For those, the deepened standard audio below is used instead,
+  // where the pitch drop always takes effect. A real male browser voice
+  // (Android variant, Windows Hemant…) is always used as-is.
+  function maleNeedsGoogleAudio(voice, browserVoice){
+    return voice.gender === "male" && !!browserVoice &&
+      /google/i.test(browserVoice.name || "") &&
+      browserVoice.localService === false &&
+      genderOfVoiceName(browserVoice.name + " " + (browserVoice.voiceURI || "")) !== "male";
+  }
+  function speakLocalPreview(key, voice, browserVoice){
+    var gen = ++previewLocalGen;
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(normalizeText(previewText(voice), lang));
+    u.voice = browserVoice;
+    u.lang = browserVoice.lang;
+    var p = localProsody(voice, browserVoice, null);
+    u.rate = p.deepen ? p.rate : Math.max(p.rate, 0.95);
+    u.pitch = p.pitch; u.volume = 1;
+    previewKey = key;
+    previewLoadingKey = null;
+    u.onend = u.onerror = function(){
+      if (gen !== previewLocalGen) return;
+      previewKey = null; updatePreviewIcons();
+    };
+    updatePreviewIcons();
+    setTimeout(function(){
+      if (gen !== previewLocalGen) return;
+      speechSynthesis.speak(u);
+      setTimeout(updatePreviewIcons, 150);
+    }, 50);
+  }
+  function previewVoice(index){
+    var voice = VOICES[lang][index];
+    var key = lang + ":" + index;
+    if (previewLoadingKey === key){ stopPreview(); return; }
+    var gen = ++previewGen;
+    selectVoice(index, true);
+    if (previewKey === key &&
+        (!previewAudio.paused || ("speechSynthesis" in window && speechSynthesis.speaking))){
+      stopPreview(); return;
+    }
+    if (playing) stopAudio();
+    // All browsers: try the natural voice first (Chrome, Edge, Firefox,
+    // Safari); if a browser blocks it, fall back to the browser's own
+    // best Bangla/Hindi voice, then to the standard voice.
+    if (previewCache[key]){ playPreview(key, previewCache[key], voice); return; }
+    previewLoadingKey = key;
+    updatePreviewIcons();
+    var text = normalizeText(previewText(voice), lang);
+    var attempts = neuralAttempts(voice);
+    var tryAt = function(i){
+      if (i >= attempts.length) return Promise.reject(new Error("no voice"));
+      return synthNeural(text, attempts[i].vid, "-4%", neuralTimeout(voice, 8000),
+                         { format: attempts[i].fmt, pitchHz: voice.pitchHz || 0 })
+        .then(function(blob){
+          audioFormat = attempts[i].fmt;
+          return blob;
+        })
+        .catch(function(){ return tryAt(i + 1); });
+    };
+    tryAt(0).then(function(blob){
+      if (gen !== previewGen) return;
+      previewCache[key] = URL.createObjectURL(blob);
+      previewLoadingKey = null;
+      playPreview(key, previewCache[key], voice);
+    }).catch(function(){
+      if (gen !== previewGen) return;
+      ensureVoices().then(function(){
+        if (gen !== previewGen) return;
+        var browserVoice = getLocalVoice(voice);
+        if (browserVoice && !maleNeedsGoogleAudio(voice, browserVoice)){
+          speakLocalPreview(key, voice, browserVoice); return;
+        }
+        previewLoadingKey = null;
+        playPreview(key, googleUrl(normalizeText(text, lang)), voice);
+      });
+    });
+  }
+  function renderVoices(){
+    voiceGrid.innerHTML = "";
+    VOICES[lang].forEach(function(voice, index){
+      var card = document.createElement("div");
+      card.className = "voice-card" + (index === voiceIndex ? " selected" : "");
+      var play = document.createElement("button");
+      play.type = "button";
+      play.className = "voice-play hue-" + voice.hue;
+      play.setAttribute("data-key", lang + ":" + index);
+      play.setAttribute("aria-label", "Hear a preview of " + voice.name);
+      var icon = document.createElement("span");
+      icon.textContent = "▶";
+      play.appendChild(icon);
+      play.addEventListener("click", function(){ previewVoice(index); });
+      var select = document.createElement("button");
+      select.type = "button";
+      select.className = "voice-select";
+      select.setAttribute("aria-pressed", index === voiceIndex ? "true" : "false");
+      select.innerHTML = '<span class="vname"></span><span class="vplace"></span>' +
+                         '<span class="vtag">✓ Selected</span>';
+      select.querySelector(".vname").textContent = voice.name;
+      select.querySelector(".vplace").textContent = voice.place;
+      select.addEventListener("click", function(){ previewVoice(index); });
+      card.appendChild(play);
+      card.appendChild(select);
+      voiceGrid.appendChild(card);
+    });
+    updatePreviewIcons();
+  }
+  function selectVoice(index, keepPreview){
+    if (index === voiceIndex && !keepPreview) return;
+    voiceIndex = index;
+    gender = currentVoice().gender;
+    renderVoices();
+    settingsChanged("voice");
+  }
+  renderVoices();
+  updateVoiceNote();
+  showEdgeNote();
+
+  function settingsChanged(what){
+    if (!parts.length) return;
+    if (what === "speed" && engine === "google"){ applyRate(); return; }
+    if (what === "speed" && engine === "local") return;
+    setStatus("Settings changed — press Generate Voice again.");
+  }
+  function setLang(l){
+    var curText = textEl.value.trim();
+    if (curText === SAMPLES[lang].trim() || curText === "") textEl.value = SAMPLES[l];
+    lang = l;
+    voiceIndex = 0;
+    gender = currentVoice().gender;
+    stopPreview();
+    $("langEn").setAttribute("aria-pressed", l==="en" ? "true" : "false");
+    $("langBn").setAttribute("aria-pressed", l==="bn" ? "true" : "false");
+    $("langHi").setAttribute("aria-pressed", l==="hi" ? "true" : "false");
+    textEl.lang = l;
+    updateCount(); renderVoices(); updateVoiceNote();
+    settingsChanged("lang");
+  }
+  $("langEn").addEventListener("click", function(){ setLang("en"); });
+  $("langBn").addEventListener("click", function(){ setLang("bn"); });
+  $("langHi").addEventListener("click", function(){ setLang("hi"); });
+
+  var speedBtns = document.querySelectorAll(".speed button");
+  speedBtns.forEach(function(btn){
+    btn.addEventListener("click", function(){
+      speed = btn.getAttribute("data-speed");
+      speedBtns.forEach(function(x){ x.setAttribute("aria-pressed", x===btn ? "true" : "false"); });
+      settingsChanged("speed");
+    });
+  });
+
+  $("clearText").addEventListener("click", function(){
+    textEl.value = ""; updateCount(); textEl.focus();
+  });
+
+  /*PURE-START*/
+  // ---- Pronunciation help: numbers and punctuation the voice reads well ----
+  var NUM_WORDS = {
+    bn: ["শূন্য","এক","দুই","তিন","চার","পাঁচ","ছয়","সাত","আট","নয়","দশ","এগারো","বারো","তেরো","চৌদ্দ","পনেরো","ষোলো","সতেরো","আঠারো","উনিশ","বিশ","একুশ","বাইশ","তেইশ","চব্বিশ","পঁচিশ","ছাব্বিশ","সাতাশ","আটাশ","ঊনত্রিশ","ত্রিশ","একত্রিশ","বত্রিশ","তেত্রিশ","চৌত্রিশ","পঁয়ত্রিশ","ছত্রিশ","সাঁইত্রিশ","আটত্রিশ","ঊনচল্লিশ","চল্লিশ","একচল্লিশ","বিয়াল্লিশ","তেতাল্লিশ","চুয়াল্লিশ","পঁয়তাল্লিশ","ছেচল্লিশ","সাতচল্লিশ","আটচল্লিশ","ঊনপঞ্চাশ","পঞ্চাশ","একান্ন","বাহান্ন","তিপান্ন","চুয়ান্ন","পঞ্চান্ন","ছাপ্পান্ন","সাতান্ন","আটান্ন","ঊনষাট","ষাট","একষট্টি","বাষট্টি","তেষট্টি","চৌষট্টি","পঁয়ষট্টি","ছেষট্টি","সাতষট্টি","আটষট্টি","ঊনসত্তর","সত্তর","একাত্তর","বাহাত্তর","তিয়াত্তর","চুয়াত্তর","পঁচাত্তর","ছিয়াত্তর","সাতাত্তর","আটাত্তর","ঊনআশি","আশি","একাশি","বিরাশি","তিরাশি","চুরাশি","পঁচাশি","ছিয়াশি","সাতাশি","আটাশি","ঊননব্বই","নব্বই","একানব্বই","বিরানব্বই","তিরানব্বই","চুরানব্বই","পঁচানব্বই","ছিয়ানব্বই","সাতানব্বই","আটানব্বই","নিরানব্বই"],
+    hi: ["शून्य","एक","दो","तीन","चार","पाँच","छह","सात","आठ","नौ","दस","ग्यारह","बारह","तेरह","चौदह","पंद्रह","सोलह","सत्रह","अठारह","उन्नीस","बीस","इक्कीस","बाईस","तेईस","चौबीस","पच्चीस","छब्बीस","सत्ताईस","अट्ठाईस","उनतीस","तीस","इकतीस","बत्तीस","तैंतीस","चौंतीस","पैंतीस","छत्तीस","सैंतीस","अड़तीस","उनतालीस","चालीस","इकतालीस","बयालीस","तैंतालीस","चौवालीस","पैंतालीस","छियालीस","सैंतालीस","अड़तालीस","उनचास","पचास","इक्यावन","बावन","तिरपन","चौवन","पचपन","छप्पन","सत्तावन","अट्ठावन","उनसठ","साठ","इकसठ","बासठ","तिरेसठ","चौंसठ","पैंसठ","छियासठ","सड़सठ","अड़सठ","उनहत्तर","सत्तर","इकहत्तर","बहत्तर","तिहत्तर","चौहत्तर","पचहत्तर","छिहत्तर","सतहत्तर","अठहत्तर","उनासी","अस्सी","इक्यासी","बयासी","तिरासी","चौरासी","पचासी","छियासी","सत्तासी","अट्ठासी","नवासी","नब्बे","इक्यानवे","बानवे","तिरानवे","चौरानवे","पचानवे","छियानवे","सत्तानवे","अट्ठानवे","निन्यानवे"]
+  };
+  var HUNDREDS_BN = ["","একশো","দুইশো","তিনশো","চারশো","পাঁচশো","ছয়শো","সাতশো","আটশো","নয়শো"];
+  function numberWords(n, lg){
+    var w = NUM_WORDS[lg];
+    if (n < 100) return w[n];
+    var out = [];
+    var crore = Math.floor(n / 10000000);
+    if (crore){ out.push(numberWords(crore, lg) + (lg==="bn" ? " কোটি" : " करोड़")); n %= 10000000; }
+    var lakh = Math.floor(n / 100000);
+    if (lakh){ out.push(w[lakh] + (lg==="bn" ? " লাখ" : " लाख")); n %= 100000; }
+    var thousand = Math.floor(n / 1000);
+    if (thousand){ out.push(w[thousand] + (lg==="bn" ? " হাজার" : " हज़ार")); n %= 1000; }
+    var hundred = Math.floor(n / 100);
+    if (hundred){
+      out.push(lg==="bn" ? HUNDREDS_BN[hundred] : w[hundred] + " सौ");
+      n %= 100;
+    }
+    if (n) out.push(w[n]);
+    return out.join(" ");
+  }
+  function digitsToWords(numStr, lg){
+    var w = NUM_WORDS[lg];
+    var clean = numStr.replace(/,/g, "");
+    if (clean.indexOf(".") >= 0){
+      var bits = clean.split(".");
+      var frac = bits[1].split("").map(function(d){ return w[+d]; }).join(" ");
+      return numberWords(parseInt(bits[0] || "0", 10), lg) +
+             (lg==="bn" ? " দশমিক " : " दशमलव ") + frac;
+    }
+    if ((clean.length > 1 && clean.charAt(0) === "0") || clean.length > 9){
+      return clean.split("").map(function(d){ return w[+d]; }).join(" ");
+    }
+    return numberWords(parseInt(clean, 10), lg);
+  }
+  // English words people mix into Bangla/Hindi writing, spelled the way
+  // they are actually pronounced, so the voice says them naturally.
+  var EN_WORDS = {
+    bn: { youtube:"ইউটিউব", facebook:"ফেসবুক", instagram:"ইনস্টাগ্রাম",
+      whatsapp:"হোয়াটসঅ্যাপ", google:"গুগল", online:"অনলাইন", offline:"অফলাইন",
+      video:"ভিডিও", channel:"চ্যানেল", subscribe:"সাবস্ক্রাইব",
+      subscriber:"সাবস্ক্রাইবার", like:"লাইক", comment:"কমেন্ট", share:"শেয়ার",
+      download:"ডাউনলোড", upload:"আপলোড", mobile:"মোবাইল", computer:"কম্পিউটার",
+      internet:"ইন্টারনেট", website:"ওয়েবসাইট", link:"লিংক", click:"ক্লিক",
+      button:"বাটন", story:"স্টোরি", cartoon:"কার্টুন", voice:"ভয়েস",
+      text:"টেক্সট", audio:"অডিও", mp3:"এমপি থ্রি", mp4:"এমপি ফোর",
+      pdf:"পিডিএফ", ai:"এ আই", app:"অ্যাপ", phone:"ফোন", camera:"ক্যামেরা",
+      photo:"ফটো", design:"ডিজাইন", stock:"স্টক", adobe:"অ্যাডোবি",
+      illustrator:"ইলাস্ট্রেটর", hello:"হ্যালো", thanks:"থ্যাংকস",
+      please:"প্লিজ", welcome:"ওয়েলকাম", free:"ফ্রি", premium:"প্রিমিয়াম",
+      live:"লাইভ", news:"নিউজ", game:"গেম", play:"প্লে", music:"মিউজিক" },
+    hi: { youtube:"यूट्यूब", facebook:"फेसबुक", instagram:"इंस्टाग्राम",
+      whatsapp:"व्हाट्सएप", google:"गूगल", online:"ऑनलाइन", offline:"ऑफ़लाइन",
+      video:"वीडियो", channel:"चैनल", subscribe:"सब्सक्राइब",
+      subscriber:"सब्सक्राइबर", like:"लाइक", comment:"कमेंट", share:"शेयर",
+      download:"डाउनलोड", upload:"अपलोड", mobile:"मोबाइल", computer:"कंप्यूटर",
+      internet:"इंटरनेट", website:"वेबसाइट", link:"लिंक", click:"क्लिक",
+      button:"बटन", story:"स्टोरी", cartoon:"कार्टून", voice:"वॉइस",
+      text:"टेक्स्ट", audio:"ऑडियो", mp3:"एमपी थ्री", mp4:"एमपी फोर",
+      pdf:"पीडीएफ", ai:"ए आई", app:"ऐप", phone:"फोन", camera:"कैमरा",
+      photo:"फोटो", design:"डिज़ाइन", stock:"स्टॉक", adobe:"एडोब",
+      illustrator:"इलस्ट्रेटर", hello:"हेलो", thanks:"थैंक्स",
+      please:"प्लीज़", welcome:"वेलकम", free:"फ्री", premium:"प्रीमियम",
+      live:"लाइव", news:"न्यूज़", game:"गेम", play:"प्ले", music:"म्यूज़िक" }
+  };
+  // ---- Bengali pronunciation respelling ----
+  // Voices swallow the final "-o" of verb forms written without it:
+  // ভাবত, বেড়াত, থাকত come out as "bhabot, berat, thakot" instead of
+  // "bhabto, berato, thakto". Same for বলল (bollo), গেল (gelo),
+  // ধরব (dhorbo). Respelling with ো — a common informal spelling —
+  // makes every engine say them right. Nouns that really end in a
+  // dead ত/ল/ব (মত, জগত, সকল, সব…) are left alone via the exceptions.
+  var BN_FIX_EXACT = {
+    "যেত":"যেতো", "খেত":"খেতো", "পেত":"পেতো", "দিত":"দিতো", "নিত":"নিতো",
+    "গেল":"গেলো", "এল":"এলো", "পেল":"পেলো", "দিল":"দিলো", "নিল":"নিলো",
+    "ছিল":"ছিলো", "হল":"হলো", "রইল":"রইলো", "সইল":"সইলো", "বইল":"বইলো",
+    "হইল":"হইলো", "যাব":"যাবো", "খাব":"খাবো", "পাব":"পাবো",
+    "দেব":"দেবো", "নেব":"নেবো",
+    "বসাত":"বসাতো", "ওঠাত":"ওঠাতো", "মারাত":"মারাতো", "ধরাত":"ধরাতো",
+    "খাটাত":"খাটাতো", "আনাত":"আনাতো", "করাত":"করাতো",
+    "বসাল":"বসালো", "ওঠাল":"ওঠালো", "মারাল":"মারালো", "ধরাল":"ধরালো",
+    "ডাকাল":"ডাকালো", "খাটাল":"খাটালো", "আনাল":"আনালো",
+    "বসাব":"বসাবো", "ওঠাব":"ওঠাবো", "মারাব":"মারাবো", "ধরাব":"ধরাবো",
+    "ডাকাব":"ডাকাবো", "খাটাব":"খাটাবো", "আনাব":"আনাবো", "করাব":"করাবো",
+    "সবসময়":"সব সময়", "কিভাবে":"কীভাবে"
+  };
+  var BN_FIX_EXCEPTIONS = {};
+  ("মত জগত শরত ভরত পর্বত অভিমত সহমত একমত দ্বিমত জনমত মতামত অসত আদত সুরত " +
+   "কুদরত শরিয়ত হকিকত হাকিকত লানত মেহনত সুন্নত উম্মত হিকমত নসিহত মুসিবত " +
+   "কিয়ামত কেয়ামত ইবাদত মহব্বত সোহবত খিদমত আমানত জামানত হেফাজত ইজাজত " +
+   "দৌলত নেয়ামত কেরামত হিম্মত কিসমত রহমত বরকত ফুরসত হযরত ইজ্জত হাজত " +
+   "শরাফত তরিকত খেলাফত ইমামত ডাকাত প্রভাত সংঘাত ব্যাঘাত প্রতিঘাত জামাত " +
+   "জান্নাত শাহাদাত মোনাজাত মুনাজাত নেহাত হায়াত নাজাত আখেরাত সালতানাত " +
+   "সকল আসল নকল পাগল ছাগল বাদল কাজল সবল দুর্বল কোমল শ্যামল উজ্জ্বল চঞ্চল " +
+   "অঞ্চল মঙ্গল জঙ্গল কমল বিমল নির্মল শীতল বোতল মাদল কোতল মণ্ডল কুণ্ডল " +
+   "অমল পরিমল সজল অতল কাতল আঁচল পিছল কুশল কৌশল ফসল বিকাল শিয়াল বেড়াল " +
+   "খেয়াল দেয়াল বিশাল মাতাল কাঙাল পাতাল রসাল বেতাল রাখাল আড়াল করাল " +
+   "ভয়াল দয়াল গোপাল নেপাল ভূপাল মানব দানব কেশব মাধব যাদব পাণ্ডব কৌরব " +
+   "রাঘব ভৈরব বৈষ্ণব উৎসব সম্ভব অসম্ভব বিপ্লব পল্লব আরব নীরব গৌরব বৈভব " +
+   "সব শব যব রব কিতাব হিসাব জবাব নবাব কাবাব শরাব স্বভাব প্রভাব খেতাব " +
+   "গোলাব নেকাব হিজাব জনাব আসহাব ইনকিলাব").split(" ")
+    .forEach(function(w){ BN_FIX_EXCEPTIONS[w] = 1; });
+  function fixBanglaWord(w){
+    if (BN_FIX_EXACT[w]) return BN_FIX_EXACT[w];
+    if (BN_FIX_EXCEPTIONS[w]) return w;
+    if (/ছিল$/.test(w)) return w + "ো";            // করছিল -> করছিলো
+    var last = w.charAt(w.length - 1);
+    var prev = w.charAt(w.length - 2);
+    var prevConsonant = /[ক-হড়ঢ়য়]/.test(prev);
+    // ভাবত/করত/হত, বলল/করল, ধরব/করব/হব — but জল/ফল/বল stay as they are
+    if (prevConsonant && (last === "ত" || last === "ব")) return w + "ো";
+    if (prevConsonant && last === "ল" && w.length >= 3) return w + "ো";
+    // বেড়াত/ঘুমাত, ঘুমাল/চালাল, ঘুমাব/চালাব (short রাত/সকাল/ভাব untouched)
+    if (w.length >= 5 && /(াত|াল|াব)$/.test(w)) return w + "ো";
+    if (/াইত$/.test(w)) return w + "ো";           // চাইত, গাইত
+    return w;
+  }
+  function normalizeText(raw, lg){
+    var t = String(raw || "").normalize("NFC");
+    if (lg === "en"){
+      t = t.split(/\r?\n+/).map(function(line){
+        line = line.trim();
+        if (line && !/[.!?…:;]$/.test(line)) line += ".";
+        return line;
+      }).join(" ");
+      t = t.replace(/…|\.\.\.+/g, ".")
+           .replace(/[—–]/g, ", ")
+           .replace(/["“”«»]/g, "")
+           .replace(/[‘’]/g, "'")
+           .replace(/[()\[\]{}]/g, ", ")
+           .replace(/;/g, ",")
+           .replace(/&/g, " and ")
+           .replace(/[*_`~^|\\<>#@]/g, " ")
+           .replace(/\p{Extended_Pictographic}/gu, " ")
+           .replace(/️/g, "");
+      t = t.replace(/([.!?])\1+/g, "$1")
+           .replace(/([.!?])\s*,/g, "$1")
+           .replace(/,\s*([.!?])/g, "$1")
+           .replace(/,(\s*,)+/g, ",")
+           .replace(/\s+([.!?,])/g, "$1")
+           .replace(/\s+/g, " ")
+           .trim();
+      if (t && !/[.!?]$/.test(t)) t += ".";
+      return t;
+    }
+    // Bengali / Devanagari digits -> Latin digits (converted to words below)
+    t = t.replace(/[০-৯]/g, function(d){ return "০১২৩৪৫৬৭৮৯".indexOf(d); });
+    t = t.replace(/[०-९]/g, function(d){ return "०१२३४५६७८९".indexOf(d); });
+    // Mixed-in English words -> natural pronunciation
+    var dict = EN_WORDS[lg];
+    t = t.replace(/[A-Za-z][A-Za-z0-9]*/g, function(w){
+      var v = dict[w.toLowerCase()];
+      return v || w;
+    });
+    // Paragraph / line ends become sentence pauses
+    t = t.split(/\r?\n+/).map(function(line){
+      line = line.trim();
+      if (line && !/[।.!?…:;]$/.test(line)) line += "।";
+      return line;
+    }).join(" ");
+    // Symbols the voice would stumble on
+    t = t.replace(/…|\.\.\.+/g, "।")
+         .replace(/[—–]/g, ", ")
+         .replace(/["“”«»]/g, "")
+         .replace(/[‘’]/g, "")
+         .replace(/[()\[\]{}]/g, ", ")
+         .replace(/[;]/g, ",")
+         .replace(/:/g, ",")
+         .replace(/&/g, lg==="bn" ? " এবং " : " और ")
+         .replace(/[*_`~^|\\<>#@]/g, " ")
+         .replace(/\p{Extended_Pictographic}/gu, " ")
+         .replace(/️/g, "");
+    // Money and percent, before plain numbers
+    var NUM_RE = "[0-9](?:[0-9]|,(?=[0-9]))*(?:\\.[0-9]+)?";
+    var money = function(sym, bnWord, hiWord){
+      var re = new RegExp(sym + "\\s*(" + NUM_RE + ")", "g");
+      t = t.replace(re, function(m, num){
+        return digitsToWords(num, lg) + " " + (lg==="bn" ? bnWord : hiWord);
+      });
+    };
+    money("৳", "টাকা", "टका");
+    money("₹", "রুপি", "रुपये");
+    money("\\$", "ডলার", "डॉलर");
+    t = t.replace(new RegExp("(" + NUM_RE + ")\\s*%", "g"), function(m, num){
+      return digitsToWords(num, lg) + (lg==="bn" ? " শতাংশ" : " प्रतिशत");
+    });
+    t = t.replace(new RegExp(NUM_RE, "g"), function(num){
+      return digitsToWords(num, lg);
+    });
+    // Bengali verb endings the voice would mispronounce (ভাবত -> ভাবতো)
+    if (lg === "bn")
+      t = t.replace(/[ঀ-৿]+/g, function(w){ return fixBanglaWord(w); });
+    // Tidy punctuation and spacing
+    t = t.replace(/([।.!?])\1+/g, "$1")
+         .replace(/([!?])।/g, "$1")
+         .replace(/([।.!?])\s*,/g, "$1")
+         .replace(/,\s*([।.!?])/g, "$1")
+         .replace(/,(\s*,)+/g, ",")
+         .replace(/\s+([।.!?,])/g, "$1")
+         .replace(/([।.!?,])(?=[^\s।.!?,])/g, "$1 ")
+         .replace(/\s+/g, " ")
+         .trim();
+    if (t && !/[।.!?]$/.test(t)) t += "।";
+    return t;
+  }
+  function splitSentences(t){
+    return (t.match(/[^।.!?]+[।.!?]?/g) || [t])
+      .map(function(s){ return s.trim(); })
+      .filter(function(s){ return s.length > 0; });
+  }
+  function splitLong(sentence, limit){
+    if (sentence.length <= limit) return [sentence];
+    var pieces = [];
+    var clauses = sentence.split(/,\s+/).map(function(c, idx, arr){
+      return idx < arr.length - 1 ? c + "," : c;
+    });
+    var buf = "";
+    function pushBuf(){ if (buf.trim()) pieces.push(buf.trim()); buf = ""; }
+    clauses.forEach(function(clause){
+      while (clause.length > limit){
+        var cut = clause.lastIndexOf(" ", limit);
+        if (cut < limit * 0.4) cut = limit;
+        var piece = clause.slice(0, cut).trim();
+        if (buf && (buf + " " + piece).length > limit) pushBuf();
+        buf = buf ? buf + " " + piece : piece;
+        pushBuf();
+        clause = clause.slice(cut).trim();
+      }
+      if (buf && (buf + " " + clause).length > limit) pushBuf();
+      buf = buf ? buf + " " + clause : clause;
+    });
+    pushBuf();
+    return pieces;
+  }
+  function chunkText(t, limit, firstLimit){
+    var sentences = splitSentences(t);
+    var out = [], buf = "";
+    function curLimit(){ return (out.length === 0 && firstLimit) ? firstLimit : limit; }
+    function pushBuf(){ if (buf.trim()) out.push(buf.trim()); buf = ""; }
+    sentences.forEach(function(s){
+      splitLong(s, limit).forEach(function(piece){
+        if (buf && (buf + " " + piece).length > curLimit()) pushBuf();
+        buf = buf ? buf + " " + piece : piece;
+        if (buf.length >= curLimit()) pushBuf();
+      });
+    });
+    pushBuf();
+    return out;
+  }
+
+  // ---- Voice instruction -> pitch / rate / volume / pauses ----
+  // Each rule: keywords (Bangla/Hindi/English), pitch Hz, rate %, volume %, pause level, label.
+  var INSTRUCTION_RULES = [
+    { keys:["ধীর","আস্তে","slow","dheere","धीरे"], pitch:0, rate:-10, vol:0, pause:0, label:"slowly" },
+    { keys:["দ্রুত","তাড়াতাড়ি","fast","jaldi","तेज़","तेज"], pitch:0, rate:14, vol:0, pause:0, label:"fast" },
+    { keys:["জোরে","উচ্চস্বরে","loud","zor se","ज़ोर","जोर से"], pitch:0, rate:0, vol:20, pause:0, label:"loudly" },
+    { keys:["নরম","মৃদু","soft","halki","हल्की"], pitch:3, rate:-3, vol:-15, pause:0, label:"softly" },
+    { keys:["ফিসফিস","whisper","fusfus","फुसफुस"], pitch:5, rate:-4, vol:-32, pause:1, label:"whispering" },
+    { keys:["ভারী","গভীর","মোটা গলা","নিচু সুর","সুর নিচু","deep","heavy","bhari","भारी","गहरी"], pitch:-18, rate:-3, vol:5, pause:0, label:"deep voice" },
+    { keys:["চিকন","সরু গলা","উঁচু সুর","সুর উঁচু","high pitch","patli","पतली"], pitch:14, rate:0, vol:-3, pause:0, label:"high pitch" },
+    { keys:["বাচ্চা","শিশু","child","kid","bachcha","बच्चा","बच्चे"], pitch:26, rate:5, vol:0, pause:0, label:"like a child" },
+    { keys:["বয়স্ক","বৃদ্ধ","বুড়ো","old man","buddha","बुज़ुर्ग","बूढ़ा"], pitch:-24, rate:-7, vol:0, pause:1, label:"old voice" },
+    { keys:["তরুণ","young","jawan","जवान"], pitch:8, rate:4, vol:0, pause:0, label:"young voice" },
+    { keys:["খুশি","হাসি","আনন্দ","happy","cheerful","khush","खुश","हँस"], pitch:10, rate:7, vol:8, pause:0, label:"happy" },
+    { keys:["মজার","হাস্যকর","কার্টুন","funny","comedy","cartoon","mazedar","मज़ेदार"], pitch:12, rate:8, vol:5, pause:0, label:"funny style" },
+    { keys:["দুঃখ","কান্না","কাঁদো","বিষণ্ণ","sad","dukhi","दुख","रोते"], pitch:-12, rate:-6, vol:-10, pause:1, label:"sad emotion" },
+    { keys:["রাগ","ধমক","angry","gussa","गुस्सा"], pitch:6, rate:9, vol:22, pause:0, label:"angry voice" },
+    { keys:["ভয়","ভূত","horror","scary","darawna","डर","भूत"], pitch:-14, rate:-6, vol:-6, pause:2, label:"scary style" },
+    { keys:["গল্প","কাহিনি","story","kahani","कहानी"], pitch:0, rate:-4, vol:0, pause:1, label:"story style" },
+    { keys:["নাটক","অভিনয়","dramatic","drama","natak","नाटक"], pitch:8, rate:-5, vol:8, pause:2, label:"dramatically" },
+    { keys:["খবর","সংবাদ","নিউজ","উপস্থাপক","news","khabar","खबर"], pitch:-3, rate:8, vol:5, pause:0, label:"news style" },
+    { keys:["কবিতা","আবৃত্তি","poem","poetry","kavita","कविता"], pitch:5, rate:-8, vol:-3, pause:2, label:"poetry style" },
+    { keys:["আবেগ","emotional","bhavna","भावना"], pitch:0, rate:-4, vol:0, pause:1, label:"with emotion" },
+    { keys:["শান্ত","calm","shant","शांत"], pitch:-5, rate:-6, vol:-8, pause:1, label:"calmly" },
+    { keys:["উত্তেজিত","উৎসাহ","excited","josh","जोश"], pitch:14, rate:11, vol:14, pause:0, label:"excited" },
+    { keys:["মিষ্টি","রোমান্টিক","ভালোবাসা","romantic","pyar","प्यार"], pitch:7, rate:-4, vol:-8, pause:1, label:"sweet voice" },
+    { keys:["গম্ভীর","serious","gambhir","गंभीर"], pitch:-12, rate:-5, vol:5, pause:1, label:"serious voice" },
+    { keys:["ভিলেন","খলনায়ক","villain"], pitch:-26, rate:-7, vol:10, pause:1, label:"like a villain" },
+    { keys:["পরিষ্কার","স্পষ্ট","clear","saaf","साफ़"], pitch:0, rate:-3, vol:3, pause:0, label:"clearly" },
+    { keys:["থাম","থেমে","বিরতি","pause","ruk","रुक"], pitch:0, rate:0, vol:0, pause:1, label:"with pauses" }
+  ];
+  function instructionHas(t, key){
+    var idx = 0;
+    while ((idx = t.indexOf(key, idx)) >= 0){
+      var after = t.slice(idx + key.length, idx + key.length + 10);
+      var before = t.slice(Math.max(0, idx - 8), idx);
+      // Skip negated mentions: "রাগী না", "not angry", "गुस्सा नहीं"
+      // (allow Bengali suffix letters between keyword and না, e.g. রাগ+ী না)
+      if (!/^\s*[া-ৌঁংঃ]*\s*(না|নয়|নেই|not|नहीं|मत)(?=[\s,।.!?]|$)/.test(after) &&
+          !/(not|ना|नहीं)\s*$/.test(before)) return true;
+      idx += key.length;
+    }
+    return false;
+  }
+  function parseInstruction(raw){
+    var t = String(raw || "").normalize("NFC").toLowerCase();
+    var pitch = 0, rate = 0, vol = 0, pause = 0, labels = [];
+    INSTRUCTION_RULES.forEach(function(rule){
+      var hit = rule.keys.some(function(k){ return instructionHas(t, k); });
+      if (!hit) return;
+      pitch += rule.pitch; rate += rule.rate; vol += rule.vol;
+      pause = Math.max(pause, rule.pause);
+      labels.push(rule.label);
+    });
+    function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+    pitch = clamp(pitch, -35, 40);
+    rate = clamp(rate, -35, 35);
+    vol = clamp(vol, -40, 30);
+    return {
+      pitch: pitch, rate: rate, vol: vol, pause: pause,
+      labels: labels, recognized: labels.length > 0,
+      signature: pitch + "|" + rate + "|" + vol + "|" + pause
+    };
+  }
+  // ---- Picking the browser's best built-in voice ----
+  function genderOfVoiceName(name){
+    // Name plus voiceURI: Android exposes Google voice variants only as
+    // codes (bn-in-x-bna/bnc = female, bnb/bnd = male; same pattern hi-in-x-hi*),
+    // so a real male variant can be picked when the phone offers one.
+    var n = String(name || "").toLowerCase();
+    if (/neerja|aria|jenny|zira|samantha|tanishaa|nabanita|swara|lekha|kalpana|female|মহিলা|google বাংলা|google हिन्दी|x-(?:en|bn|hi)[ac](?:-|\s|$)/.test(n))
+      return "female";
+    if (/prabhat|guy|christopher|david|daniel|bashkar|pradeep|madhur|hemant|rohan|pratham|male|পুরুষ|x-(?:en|bn|hi)[bd](?:-|\s|$)/.test(n))
+      return "male";
+    return null;
+  }
+  function pickLocalVoiceFrom(voices, lg, gender, locale){
+    var best = null, bestScore = -Infinity;
+    (voices || []).forEach(function(v){
+      var vlang = String(v.lang || "").replace("_", "-").toLowerCase();
+      if (vlang.indexOf(lg) !== 0) return;
+      var name = String(v.name || "").toLowerCase();
+      var score = 0;
+      if (locale && vlang === locale.toLowerCase()) score += 3;
+      if (/natural/.test(name)) score += 4;
+      if (/google/.test(name)) score += 3;
+      if (/microsoft/.test(name)) score += 2;
+      if (/online/.test(name)) score += 2;
+      if (/espeak|festival|pico|flite/.test(name)) score -= 8;
+      var heard = genderOfVoiceName(v.name + " " + (v.voiceURI || ""));
+      if (heard === gender) score += 5;
+      else if (heard) score -= 6;
+      if (v.localService === false) score += 1;
+      if (score > bestScore){ bestScore = score; best = v; }
+    });
+    return bestScore > -4 ? best : null;
+  }
+  /*PURE-END*/
+
+  // ---- Instruction presets + live feedback ----
+  var PRESETS = [
+    { label: "Natural", text: "" },
+    { label: "Story Style", text: "slowly, with emotion, like telling a story, pause sometimes" },
+    { label: "Happy", text: "happy and cheerful" },
+    { label: "Sad", text: "sad, slowly, with emotion" },
+    { label: "Angry", text: "angry and loud" },
+    { label: "Horror Story", text: "scary horror story, slowly, pause sometimes" },
+    { label: "News Style", text: "like news, clear" },
+    { label: "Like a Child", text: "like a child, high pitch, happy" },
+    { label: "Dramatic", text: "dramatic, with emotion, pause sometimes" },
+    { label: "Whisper", text: "soft whisper, slowly" },
+    { label: "Old Voice", text: "old man, deep voice, slowly" },
+    { label: "Excited", text: "excited, loud and fast" }
+  ];
+  var chipBtns = PRESETS.map(function(preset){
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = preset.label;
+    btn.setAttribute("aria-pressed", preset.text === "" ? "true" : "false");
+    btn.addEventListener("click", function(){
+      instructionEl.value = preset.text;
+      refreshInstruction();
+    });
+    chipsEl.appendChild(btn);
+    return btn;
+  });
+  function refreshInstruction(){
+    instructionStyle = parseInstruction(instructionEl.value);
+    var value = instructionEl.value.trim();
+    chipBtns.forEach(function(btn, idx){
+      btn.setAttribute("aria-pressed",
+        PRESETS[idx].text === value ? "true" : "false");
+    });
+    if (!value){
+      appliedEl.className = "applied";
+      appliedEl.textContent = "";
+    } else if (instructionStyle.recognized){
+      appliedEl.className = "applied show";
+      appliedEl.textContent = "Got it ✅ " + instructionStyle.labels.join(" • ") +
+        " — the voice will be generated this way.";
+    } else {
+      appliedEl.className = "applied show warn";
+      appliedEl.textContent = "That instruction was not understood. Try words like — " +
+        "slowly, happy, deep voice, story style, whisper…";
+    }
+    if (parts.length && appliedStyle &&
+        instructionStyle.signature !== appliedStyle.signature){
+      settingsChanged("instruction");
+    }
+  }
+  instructionEl.addEventListener("input", refreshInstruction);
+  refreshInstruction();
+
+  // ---- Microsoft neural voice over WebSocket ----
+  var TRUSTED_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+  var CS64_COEFF = [
+    [0xE82E91B1,0xB32700D0],[0x44DE24C6,0x88DFF51D],[0x3BEB65BC,0x29514038],
+    [0xC89C5933,0xB328CBDF],[0x8D1EC211,0xD405B4D5],[0x314EF5D5,0x26E55F3C],
+    [0xE92491B1,0x607801C6],[0xF0A5B9D5,0x82B2C1FB],[0x06064CF3,0xFA51A3DA],
+    [0xDA79FA60,0x207CC464],[0xBED20560,0x3C3C74F3],[0x89F9C9F8,0xD2D14B61],
+    [0x35FA38C6,0xBB04A2C1],[0xCB49E3C6,0xC5626167]
+  ];
+  function rol16(x){ return ((x << 16) | (x >>> 16)) >>> 0; }
+  function cs64Hex(data, sha){
+    var dv = new DataView(sha.buffer, sha.byteOffset, sha.byteLength);
+    var keyA = (dv.getUint32(0, true) | 1) >>> 0;
+    var keyB = (dv.getUint32(4, true) | 1) >>> 0;
+    var factors = [Math.imul(keyA, 0x82893933) >>> 0, Math.imul(keyB, 0x82893933) >>> 0];
+    var terms = CS64_COEFF.map(function(c, i){ return Math.imul(c[0], factors[i % 2]) >>> 0; });
+    var offsets = CS64_COEFF.map(function(c){ return c[1] >>> 0; });
+    var wordCount = Math.ceil((data.length + 1) / 4);
+    if (wordCount % 2) wordCount++;
+    var buf = new Uint8Array(wordCount * 4);
+    buf.set(data, 1);
+    var bdv = new DataView(buf.buffer);
+    for (var i = 0; i < wordCount; i++){
+      var word = bdv.getUint32(i * 4, true);
+      var term = Math.imul(word, i % 2 === 0 ? keyA : keyB);
+      var offset = Math.imul(rol16(word), i % 2 === 0 ? 0xEF0569FB : 0xC31713DB);
+      if (i === 0){
+        term = (term + Math.imul(0xF2F90B1A, factors[0])) >>> 0;
+        offset = (offset + 0x0B1A0000) >>> 0;
+      }
+      terms.push(term >>> 0);
+      offsets.push(offset >>> 0);
+    }
+    var swapAcc = 0, swapLast = 0, state = 0, acc = 0;
+    for (var j = 0; j < terms.length; j += 2){
+      var x = terms[j], y = terms[j + 1];
+      var t = rol16((offsets[j] + x) >>> 0);
+      var q = Math.imul(t, 0x76F50F34);
+      swapAcc = (swapAcc + ((Math.imul(rol16(q), 0xC3EFEA97) + q) >>> 0)) >>> 0;
+      t = rol16((offsets[j + 1] + y) >>> 0);
+      q = Math.imul(t, 0x1881CE3C);
+      swapLast = (Math.imul(rol16(q), 0x35BD1EC9) + q) >>> 0;
+      swapAcc = (swapAcc + swapLast) >>> 0;
+      state = (Math.imul(state, keyA) + x) >>> 0;
+      state = Math.imul(rol16(state), 0xCF98B111) >>> 0;
+      state = Math.imul(rol16(state), 0x87085B9F) >>> 0;
+      state = Math.imul(rol16(state), 0x12CEB96D) >>> 0;
+      state = Math.imul(rol16(state), 0x257E1D83) >>> 0;
+      acc = (acc + state) >>> 0;
+      t = (Math.imul(state, keyB) + y) >>> 0;
+      t = Math.imul(rol16(t), 0xA27416F5) >>> 0;
+      t = Math.imul(rol16(t), 0xD38396FF) >>> 0;
+      state = Math.imul(rol16(Math.imul(rol16(t), 0x7C932B89) >>> 0), 0xBFA49F69) >>> 0;
+      acc = (acc + state) >>> 0;
+    }
+    var out = new Uint8Array(8);
+    var odv = new DataView(out.buffer);
+    odv.setUint32(0, (swapLast ^ state) >>> 0, true);
+    odv.setUint32(4, (swapAcc ^ acc) >>> 0, true);
+    return Array.prototype.map.call(out, function(byte){
+      return byte.toString(16).padStart(2, "0");
+    }).join("").toUpperCase();
+  }
+  function secMsGec(){
+    if (!window.crypto || !crypto.subtle) return Promise.reject(new Error("no crypto"));
+    var ticks = Date.now() / 1000 + 11644473600;
+    ticks -= ticks % 300;
+    ticks *= 1e7;
+    var enc = new TextEncoder();
+    var data = enc.encode(ticks.toFixed(0) + TRUSTED_TOKEN);
+    var prefix = enc.encode("Copyright (C) Microsoft Corporation. All rights reserved.");
+    var joined = new Uint8Array(prefix.length + data.length);
+    joined.set(prefix); joined.set(data, prefix.length);
+    return crypto.subtle.digest("SHA-256", joined).then(function(hash){
+      var sha = new Uint8Array(hash);
+      var hex = Array.prototype.map.call(sha, function(byte){
+        return byte.toString(16).padStart(2, "0");
+      }).join("").toUpperCase();
+      return cs64Hex(data, sha) + "-" + hex;
+    });
+  }
+  function uuidHex(){
+    var a = new Uint8Array(16);
+    (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a)
+      : a.forEach(function(_, i){ a[i] = Math.floor(Math.random() * 256); });
+    return Array.prototype.map.call(a, function(byte){
+      return byte.toString(16).padStart(2, "0");
+    }).join("");
+  }
+  function dateStr(){
+    var d = new Date();
+    var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    var p = function(n){ return String(n).padStart(2, "0"); };
+    return days[d.getUTCDay()] + " " + months[d.getUTCMonth()] + " " + p(d.getUTCDate()) +
+      " " + d.getUTCFullYear() + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) +
+      ":" + p(d.getUTCSeconds()) + " GMT+0000 (Coordinated Universal Time)";
+  }
+  function escapeXml(s){
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function synthNeural(text, voiceId, ratePct, timeoutMs, opts){
+    opts = opts || {};
+    // Live site: voice comes from OUR server (/api/tts), so the original
+    // natural male/female voices work in every browser, Chrome included.
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ ctrl.abort(); },
+                                 Math.max(timeoutMs || 30000, 90000)) : null;
+    return fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: text,
+        voice: voiceId,
+        rate: ratePct || "-4%",
+        pitchHz: opts.pitchHz || 0,
+        guest: !currentUser
+      }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function(r){
+      if (timer) clearTimeout(timer);
+      if (!r.ok) return r.text().then(function(t){
+        throw new Error("server " + r.status + " " + t.slice(0, 120));
+      });
+      return r.blob();
+    }).then(function(blob){
+      if (!blob || blob.size < 500) throw new Error("no audio");
+      return blob;
+    });
+  }
+
+  // ---- Google fallback voice ----
+  function googleUrl(chunk){
+    // For the male voice, speed and pitch are both set at playback
+    // (rateFor); slowing the source too would deepen him twice.
+    var ttsspeed = (speed === "slow" && gender !== "male") ? 0.8 : 1;
+    return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + lang +
+           "&ttsspeed=" + ttsspeed + "&q=" + encodeURIComponent(chunk);
+  }
+  function googleParts(text, styleSnap){
+    var chunks;
+    if (styleSnap && styleSnap.pause > 0){
+      // One sentence per part, so a real pause can sit between sentences.
+      var sentences = [];
+      splitSentences(text).forEach(function(s){
+        splitLong(s, 190).forEach(function(p){ sentences.push(p); });
+      });
+      chunks = sentences.length <= 80 ? sentences : chunkText(text, 190);
+    } else {
+      chunks = chunkText(text, 190);
+    }
+    return chunks.map(function(chunk){
+      return { text: chunk, engine: "google", blob: null, blobUrl: null,
+               remoteUrl: googleUrl(chunk), ready: true };
+    });
+  }
+
+  // ---- Player ----
+  function rateFor(part){
+    if (!part || part.engine === "neural") return { rate: 1, preserve: true };
+    var base;
+    if (gender === "male"){
+      // Deepen the standard voice so it sounds male when needed: a fixed
+      // pitch drop (0.78 — 0.88 still sounded female, the source voice is
+      // high-pitched) at every speed, with speed layered on top — slow
+      // must not double-deepen and fast must not turn female again.
+      var speedFactor = speed === "slow" ? 0.92 : speed === "fast" ? 1.12 : 1;
+      base = { rate: 0.78 * speedFactor, preserve: false };
+    } else {
+      base = { rate: speed === "fast" ? 1.18 : 1, preserve: true };
+    }
+    // Instruction on the Google voice: rate shifts speed, pitch shifts the
+    // playback rate without pitch correction so the voice really rises/falls.
+    var st = appliedStyle || { pitch: 0, rate: 0 };
+    var rate = base.rate * (1 + st.rate / 100);
+    // Arjun's extra depth is halved here: the male base rate above
+    // already deepens him, and both together sounded muddy.
+    var totalPitch = st.pitch +
+      (currentVoice().pitchHz || 0) / (gender === "male" ? 2 : 1);
+    if (totalPitch !== 0){
+      var pitchFactor = Math.max(0.78, Math.min(1.3, 1 + totalPitch / 160));
+      rate *= pitchFactor;
+      base.preserve = false;
+    }
+    base.rate = Math.max(0.5, Math.min(1.6, rate));
+    return base;
+  }
+  function applyRate(){
+    var part = parts[cur];
+    var r = rateFor(part);
+    audio.playbackRate = r.rate;
+    // Volume is baked into neural audio; only steer the Google voice here.
+    var vol = (part && part.engine === "google" && appliedStyle)
+      ? 1 + appliedStyle.vol / 100 : 1;
+    audio.volume = Math.max(0.15, Math.min(1, vol));
+    try { audio.preservesPitch = r.preserve; } catch (e) {}
+    try { audio.mozPreservesPitch = r.preserve; } catch (e) {}
+    try { audio.webkitPreservesPitch = r.preserve; } catch (e) {}
+  }
+  function readyCount(){ return parts.filter(function(p){ return p.ready; }).length; }
+  function updateMeta(){
+    var voiceName = currentVoice().name;
+    var genderWord = gender === "male" ? "Male voice" : "Female voice";
+    var engineWord = engine === "neural" ? "Natural voice"
+      : engine === "local" ? "Browser voice"
+      : engine === "mixed" ? "Natural + standard voice" : "Standard voice";
+    var total = (engine === "local" ? localChunks.length : parts.length) || 1;
+    playerMeta.textContent = LANG_NAMES[lang] + " • " + genderWord +
+      " (" + voiceName + ") • " + engineWord +
+      (appliedStyle && appliedStyle.labels.length
+        ? " • Instruction: " + appliedStyle.labels.join(", ") : "") +
+      (total > 1 ? " • Part " + Math.min(cur + 1, total) + " / " + total : "") +
+      (generating ? " • Generating " + readyCount() + " / " + total : "") +
+      " • Listen first, then save or delete";
+  }
+  function updateProgress(){
+    var total = (engine === "local" ? localChunks.length : parts.length) || 1;
+    var frac = 0;
+    if (engine !== "local" && audio.duration && isFinite(audio.duration))
+      frac = audio.currentTime / audio.duration;
+    barFill.style.width = Math.min(100, ((cur + frac) / total) * 100) + "%";
+    updateMeta();
+  }
+  function stopAudio(){
+    playing = false; waiting = false;
+    audio.pause();
+    localGen++;
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    wave.classList.remove("playing");
+    playBtn.textContent = "▶ Play";
+  }
+  function speakLocalPart(index){
+    if (index >= localChunks.length){
+      stopAudio(); cur = 0; loadedIndex = -1; barFill.style.width = "100%";
+      setStatus("Finished playing. Save it if you like it, or delete it.", "ok");
+      updateMeta();
+      return;
+    }
+    cur = index;
+    var gen = localGen;
+    var u = new SpeechSynthesisUtterance(localChunks[index]);
+    if (localVoice){ u.voice = localVoice; u.lang = localVoice.lang; }
+    else u.lang = lang === "en" ? "en-IN" : lang === "bn" ? "bn-IN" : "hi-IN";
+    var p = localProsody(currentVoice(), localVoice, appliedStyle);
+    u.rate = p.rate; u.pitch = p.pitch; u.volume = p.volume;
+    playing = true;
+    playBtn.textContent = "⏸ Pause";
+    wave.classList.add("playing");
+    setStatus("Playing…");
+    u.onend = function(){
+      if (gen !== localGen || !playing) return;
+      var pauseMs = appliedStyle && appliedStyle.pause > 0
+        ? (appliedStyle.pause >= 2 ? 700 : 400) : 60;
+      wave.classList.remove("playing");
+      setTimeout(function(){
+        if (gen === localGen && playing) speakLocalPart(index + 1);
+      }, pauseMs);
+    };
+    u.onerror = function(ev){
+      if (gen !== localGen || !playing) return;
+      if (ev && (ev.error === "canceled" || ev.error === "interrupted")) return;
+      // Browser voice failed mid-story: continue with the plain voice.
+      engine = "google"; cur = 0; loadedIndex = -1;
+      setStatus("Browser voice had a problem — playing with the standard voice…");
+      playPart(0);
+    };
+    updateProgress();
+    speechSynthesis.cancel();
+    setTimeout(function(){
+      if (gen === localGen && playing) speechSynthesis.speak(u);
+    }, 50);
+  }
+  function playPart(index){
+    if (engine === "local"){ speakLocalPart(index); return; }
+    if (index >= parts.length){
+      stopAudio(); cur = 0; loadedIndex = -1; barFill.style.width = "100%";
+      setStatus("Finished playing. Save it if you like it, or delete it.", "ok");
+      updateMeta();
+      return;
+    }
+    cur = index;
+    var part = parts[cur];
+    if (!part.ready){
+      waiting = true; playing = true;
+      playBtn.textContent = "⏸ Pause";
+      wave.classList.remove("playing");
+      setStatus("Please wait, the next part is being generated…");
+      updateMeta();
+      return;
+    }
+    waiting = false;
+    if (loadedIndex !== cur){
+      audio.src = part.blobUrl || part.remoteUrl;
+      loadedIndex = cur;
+    }
+    applyRate();
+    playing = true;
+    playBtn.textContent = "⏸ Pause";
+    wave.classList.add("playing");
+    setStatus("Playing…");
+    audio.play().catch(function(){
+      stopAudio();
+      setStatus("Could not play the voice. Check your internet and try again.", "err");
+    });
+    updateProgress();
+  }
+  audio.addEventListener("timeupdate", updateProgress);
+  audio.addEventListener("ended", function(){
+    loadedIndex = -1;
+    if (!playing) return;
+    var next = cur + 1;
+    // Instruction asked for pauses: hold a beat between Google-voice parts.
+    // (Neural parts already carry their pauses inside the audio.)
+    if (appliedStyle && appliedStyle.pause > 0 && next < parts.length &&
+        parts[cur] && parts[cur].engine === "google"){
+      wave.classList.remove("playing");
+      setTimeout(function(){
+        if (playing) playPart(next);
+      }, appliedStyle.pause >= 2 ? 700 : 400);
+      return;
+    }
+    playPart(next);
+  });
+  audio.addEventListener("error", function(){
+    if (!parts.length || !playing) return;
+    stopAudio();
+    setStatus("Could not play the voice. Check your internet and press Generate Voice again.", "err");
+  });
+
+  playBtn.addEventListener("click", function(){
+    if (!parts.length) return;
+    if (playing){ stopAudio(); setStatus("Paused. Press ▶ Play to listen again."); return; }
+    if (barFill.style.width === "100%"){ cur = 0; loadedIndex = -1; barFill.style.width = "0"; }
+    playPart(cur);
+  });
+
+  function clearParts(){
+    parts.forEach(function(p){ if (p.blobUrl) URL.revokeObjectURL(p.blobUrl); });
+    parts = []; localChunks = []; localVoice = null;
+    engine = null; cur = 0; loadedIndex = -1;
+  }
+  delBtn.addEventListener("click", function(){
+    genId++;
+    generating = false;
+    stopAudio();
+    clearParts();
+    audio.removeAttribute("src"); audio.load();
+    playerCard.classList.remove("show");
+    partsEl.className = "parts"; partsEl.innerHTML = "";
+    setStatus("Deleted. Edit the text and generate again.");
+  });
+
+  // ---- Generate ----
+  function delay(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function neuralRate(styleSnap){
+    var base = speed === "slow" ? -20 : speed === "fast" ? 20 : -4;
+    var total = base + (styleSnap ? styleSnap.rate : 0);
+    total = Math.max(-50, Math.min(50, total));
+    return (total >= 0 ? "+" : "") + total + "%";
+  }
+  function neuralOpts(styleSnap){
+    return {
+      pitchHz: (styleSnap ? styleSnap.pitch : 0) + (currentVoice().pitchHz || 0),
+      volumePct: styleSnap ? styleSnap.vol : 0,
+      pauseLevel: Math.max(1, styleSnap ? styleSnap.pause : 0),
+      useBreaks: breaksOk,
+      format: audioFormat
+    };
+  }
+  function generateRest(id, styleSnap){
+    generating = true;
+    var voiceId = effectiveVoiceId || currentVoice().id;
+    var rate = neuralRate(styleSnap);
+    var index = 1;
+    function step(){
+      if (id !== genId) return Promise.resolve();
+      if (index >= parts.length){
+        generating = false;
+        updateMeta();
+        if (waiting && playing) playPart(cur);
+        return Promise.resolve();
+      }
+      var part = parts[index];
+      var attempt = function(n){
+        return synthNeural(part.text, voiceId, rate, 45000, neuralOpts(styleSnap)).catch(function(err){
+          // If SSML pauses are refused, drop them and keep the natural voice.
+          if (breaksOk && styleSnap && styleSnap.pause > 0 && id === genId){
+            breaksOk = false;
+            return attempt(n);
+          }
+          if (n < 2 && id === genId) return delay(1200 * n).then(function(){ return attempt(n + 1); });
+          throw err;
+        });
+      };
+      return attempt(1).then(function(blob){
+        if (id !== genId) return;
+        part.blob = blob;
+        part.blobUrl = URL.createObjectURL(blob);
+        part.ready = true;
+      }).catch(function(){
+        if (id !== genId) return;
+        // Keep the story going with the Google voice for this chunk.
+        var subs = googleParts(part.text, styleSnap);
+        parts.splice.apply(parts, [index, 1].concat(subs));
+        if (cur > index) cur += subs.length - 1;
+        engine = "mixed";
+      }).then(function(){
+        if (id !== genId) return;
+        index++;
+        updateMeta();
+        if (waiting && playing && parts[cur] && parts[cur].ready) playPart(cur);
+        return delay(250).then(step);
+      });
+    }
+    generationDone = step();
+    return generationDone;
+  }
+
+  makeBtn.addEventListener("click", function(){
+    if (!currentUser){ pendingView = "generator"; showAuth("login"); return; }
+    var raw = textEl.value.trim();
+    if (!raw){ setStatus("Enter some text first.", "err"); textEl.focus(); return; }
+    if (!unlimited){
+      if (freeUsed + raw.length > FREE_CHARS){
+        setStatus("Free Plan limit reached (" +
+          Math.max(0, FREE_CHARS - freeUsed) + " characters left). Get Unlimited to generate as much as you like.", "err");
+        openPayCard();
+        return;
+      }
+      freeUsed += raw.length;
+      updatePlan();
+    }
+    var id = ++genId;
+    stopAudio();
+    clearParts();
+    generating = false;
+    partsEl.className = "parts"; partsEl.innerHTML = "";
+    barFill.style.width = "0";
+    playerTitle.textContent = "Generating voice…";
+    playerCard.classList.add("show");
+    makeBtn.disabled = true;
+    var styleSnap = instructionStyle || parseInstruction("");
+    appliedStyle = styleSnap;
+    breaksOk = true;
+    setStatus(styleSnap.labels.length
+      ? "Generating voice as instructed (" + styleSnap.labels.join(", ") + "), please wait…"
+      : "Generating voice, please wait…");
+
+    stopPreview();
+    var text = normalizeText(raw, lang);
+    var neuralChunks = chunkText(text, 600, 300);
+    var voice = currentVoice();
+    // Best first: chosen voice in clearer audio. If refused, step down to
+    // standard audio, then to the nearest voice, before giving up.
+    var attempts = neuralAttempts(voice);
+    var tryFirst = function(i){
+      if (i >= attempts.length) return Promise.reject(new Error("no voice"));
+      return synthNeural(neuralChunks[0], attempts[i].vid,
+                         neuralRate(styleSnap), neuralTimeout(voice, 9000), neuralOpts(styleSnap))
+        .then(function(blob){
+          return { blob: blob, vid: attempts[i].vid, fmt: attempts[i].fmt };
+        })
+        .catch(function(err){
+          // Pauses refused? Retry the same attempt without SSML breaks.
+          if (styleSnap.pause > 0 && breaksOk && id === genId){
+            breaksOk = false;
+            return tryFirst(i);
+          }
+          if (id !== genId) throw err;
+          return tryFirst(i + 1);
+        });
+    };
+    // neuralOpts carries the current format; keep it in step per attempt.
+    tryFirst = (function(orig){
+      return function(i){
+        if (i < attempts.length) audioFormat = attempts[i].fmt;
+        return orig(i);
+      };
+    })(tryFirst);
+
+    // All browsers (Chrome, Edge, Firefox, Safari): try the natural voice
+    // first everywhere. If a browser blocks it, the catch below falls back
+    // to the browser's own best voice, then the standard voice — so
+    // generating, listening and saving work in every browser.
+    var firstTry = tryFirst(0);
+    firstTry.then(function(res){
+      if (id !== genId) return;
+      var blob = res.blob;
+      effectiveVoiceId = res.vid;
+      audioFormat = res.fmt;
+      engine = "neural";
+      parts = neuralChunks.map(function(chunk, idx){
+        return { text: chunk, engine: "neural", blob: null, blobUrl: null,
+                 remoteUrl: null, ready: false };
+      });
+      parts[0].blob = blob;
+      parts[0].blobUrl = URL.createObjectURL(blob);
+      parts[0].ready = true;
+      playerTitle.textContent = "Voice ready ✅";
+      addCreation(raw);
+      setStatus(res.vid !== voice.id
+        ? "Voice ready ✅ That voice is unavailable right now, so the nearest voice was used. Press ▶ Play."
+        : "Voice ready ✅ Press ▶ Play.", "ok");
+      updateMeta();
+      playerCard.scrollIntoView({behavior:"smooth", block:"nearest"});
+      generateRest(id, styleSnap);
+    }).catch(function(){
+      if (id !== genId) return null;
+      return ensureVoices().then(function(){
+        if (id !== genId) return;
+        parts = googleParts(text, styleSnap);
+        localVoice = getLocalVoice(voice);
+        playerTitle.textContent = "Voice ready ✅";
+        addCreation(raw);
+        if (localVoice && !maleNeedsGoogleAudio(voice, localVoice)){
+          engine = "local";
+          localChunks = [];
+          splitSentences(text).forEach(function(s){
+            splitLong(s, 220).forEach(function(p){ localChunks.push(p); });
+          });
+          setStatus(gender === "male"
+            ? "Male voice ready ✅ Press ▶ Play."
+            : "Voice ready ✅ Press ▶ Play — it will use the best voice available in this browser.", "ok");
+        } else {
+          engine = "google";
+          setStatus(gender === "male"
+            ? "Voice ready ✅ Press ▶ Play."
+            : "Voice ready ✅ Press ▶ Play.", "ok");
+        }
+        updateMeta();
+        playerCard.scrollIntoView({behavior:"smooth", block:"nearest"});
+      });
+    }).then(function(){
+      if (id === genId) makeBtn.disabled = false;
+    });
+  });
+
+  // ---- Save ----
+  function downloadBlob(blob, filename){
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  }
+  function saveFilename(){
+    return LANG_NAMES[lang].toLowerCase() + "-" + gender + "-voice.mp3";
+  }
+  function showPartLinks(note){
+    partsEl.innerHTML = "";
+    var p = document.createElement("p");
+    p.textContent = note;
+    partsEl.appendChild(p);
+    parts.forEach(function(part, idx){
+      var a = document.createElement("a");
+      a.href = part.blobUrl || part.remoteUrl;
+      a.textContent = "Save part " + (idx + 1) +
+        (part.engine === "google" && gender === "male" ? " (female voice)" : "");
+      if (part.blobUrl){
+        a.download = saveFilename().replace(".mp3", "-part" + (idx + 1) + ".mp3");
+      } else {
+        a.target = "_blank"; a.rel = "noopener";
+      }
+      partsEl.appendChild(a);
+    });
+    partsEl.className = "parts show";
+  }
+  function fetchGoogleBlob(url){
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 25000) : null;
+    var opts = {mode:"no-cors"};
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(url, opts).then(function(r){
+      if (timer) clearTimeout(timer);
+      return r.blob();
+    }, function(e){ if (timer) clearTimeout(timer); throw e; }).then(function(blob){
+      if (!blob || blob.size < 800) throw new Error("too small");
+      return blob;
+    });
+  }
+  saveBtn.addEventListener("click", function(){
+    if (!parts.length) return;
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving…";
+    var wait = generating && generationDone ? generationDone : Promise.resolve();
+    if (generating) setStatus("Saving will start when all parts are ready, please wait…");
+    wait.then(function(){
+      var allNeural = parts.every(function(p){ return p.engine === "neural" && p.blob; });
+      if (allNeural){
+        var merged = new Blob(parts.map(function(p){ return p.blob; }), {type:"audio/mpeg"});
+        downloadBlob(merged, saveFilename());
+        setStatus("Saved ✅ Find the MP3 file in your Downloads folder.", "ok");
+        return null;
+      }
+      if ((engine === "google" || engine === "local") && gender === "female" && parts.length <= 30){
+        setStatus("Building the MP3 file, please wait…");
+        var blobs = [];
+        var seq = Promise.resolve();
+        parts.forEach(function(part){
+          seq = seq.then(function(){ return fetchGoogleBlob(part.remoteUrl); })
+                   .then(function(blob){ blobs.push(blob); });
+        });
+        return seq.then(function(){
+          downloadBlob(new Blob(blobs, {type:"audio/mpeg"}), saveFilename());
+          setStatus("Saved ✅ Find the MP3 file in your Downloads folder.", "ok");
+        }).catch(function(){
+          showPartLinks("Direct saving did not work. Tap a button below to open the voice, then save it from there (⋮ → Download):");
+          setStatus("Save using the buttons below.", "err");
+        });
+      }
+      if ((engine === "google" || engine === "local") && gender === "male"){
+        showPartLinks("In this browser the saved file will contain the female voice. To save anyway, tap a button below (⋮ → Download):");
+        setStatus("Save using the buttons below.", "err");
+        return null;
+      }
+      showPartLinks("Save each part using the buttons below:");
+      setStatus("Save using the buttons below.", "err");
+      return null;
+    }).then(function(){
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save MP3";
+    });
+  });
+
+  // ===== Password show / hide (eye icon) =====
+  function resetPassVisibility(){
+    var input = $("authPass"), btn = $("togglePass");
+    if (!input || !btn) return;
+    input.type = "password";
+    btn.setAttribute("aria-pressed", "false");
+    btn.setAttribute("aria-label", "Show password");
+    btn.title = "Show password";
+  }
+  $("togglePass").addEventListener("click", function(){
+    var input = $("authPass"), btn = $("togglePass");
+    var show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.setAttribute("aria-pressed", show ? "true" : "false");
+    btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    btn.title = show ? "Hide password" : "Show password";
+    input.focus();
+    try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+  });
+
+  // ===== Guest free try: listen without logging in =====
+  var GUEST_SAMPLES = {
+    en: "Hello! You can listen to voices here for free, without logging in.",
+    bn: "আসসালামু আলাইকুম! লগইন ছাড়াই আপনি এখানে ফ্রিতে ভয়েস শুনতে পারবেন।",
+    hi: "नमस्ते! बिना लॉगिन किए आप यहाँ मुफ़्त में आवाज़ सुन सकते हैं।"
+  };
+  var guestLang = "en", guestVoiceIndex = 0, guestUsed = 0;
+  var guestAudio = new Audio();
+  guestAudio.preload = "auto";
+  var guestKey = null, guestLoadingKey = null, guestGen = 0, guestQueue = [];
+  var guestCache = {};
+  var guestTextEl = $("guestText"), guestStatusEl = $("guestStatus"),
+      guestListenBtn = $("guestListen"), guestGrid = $("guestVoiceGrid");
+
+  function guestStatus(msg, kind){
+    guestStatusEl.textContent = msg || "";
+    guestStatusEl.className = "status" + (kind ? " " + kind : "");
+  }
+  function updateGuestMeta(){
+    if (!guestTextEl) return;
+    guestTextEl.maxLength = GUEST_CHARS;
+    $("guestCount").textContent =
+      guestTextEl.value.trim().length + " / " + GUEST_CHARS + " characters";
+    var left = Math.max(0, GUEST_LISTENS - guestUsed);
+    $("guestLeft").textContent = left > 0
+      ? left + " free listen" + (left === 1 ? "" : "s") + " left without login"
+      : "Free guest listens finished — log in to continue free";
+    $("guestBadge").textContent =
+      "Free for guests • " + GUEST_CHARS + " characters • " + GUEST_LISTENS + " listens";
+    guestListenBtn.textContent = guestKey === "custom"
+      ? "⏸ Stop"
+      : (left > 0 ? "▶ Listen Free" : "Log In to Continue Free");
+  }
+  function updateGuestIcons(){
+    if (!guestGrid) return;
+    var speaking = !guestAudio.paused ||
+      ("speechSynthesis" in window && speechSynthesis.speaking && guestKey);
+    guestGrid.querySelectorAll(".voice-play").forEach(function(btn){
+      var key = btn.getAttribute("data-key");
+      btn.querySelector("span").textContent =
+        guestLoadingKey === key ? "…" :
+        (guestKey === key && speaking ? "⏸" : "▶");
+    });
+    updateGuestMeta();
+  }
+  function stopGuest(){
+    if (!guestAudio) return;
+    guestGen++;
+    guestQueue = [];
+    guestAudio.pause();
+    if ("speechSynthesis" in window && guestKey) speechSynthesis.cancel();
+    guestKey = null;
+    guestLoadingKey = null;
+    if (guestGrid) updateGuestIcons();
+  }
+  guestAudio.addEventListener("ended", function(){
+    if (guestQueue.length){
+      var next = guestQueue.shift();
+      playGuestSrc(next.src, next.voice, guestKey);
+      return;
+    }
+    guestKey = null;
+    updateGuestIcons();
+  });
+  function playGuestSrc(src, voice, key){
+    guestAudio.src = src;
+    var isGoogle = src.indexOf("translate.google") >= 0;
+    var deep = isGoogle && voice.gender === "male";
+    var variant = isGoogle ? 1 + (voice.pitchHz || 0) / (deep ? 320 : 160) : 1;
+    guestAudio.playbackRate = (deep ? 0.78 : 1) * variant;
+    try { guestAudio.preservesPitch = !deep && variant === 1; } catch (e) {}
+    guestKey = key;
+    guestLoadingKey = null;
+    var p = guestAudio.play();
+    if (p && p.catch) p.catch(function(){
+      guestKey = null; guestQueue = []; updateGuestIcons();
+      guestStatus("Could not play the voice. Tap again to retry.", "err");
+    });
+    updateGuestIcons();
+  }
+  function guestPreviewText(voice, lg){
+    if (lg === "en")
+      return "Hello! I am " + voice.name + ". I will read your text just like this.";
+    if (lg === "hi"){
+      return voice.gender === "female"
+        ? "नमस्ते! मैं " + voice.hiName + " हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगी।"
+        : "नमस्ते! मैं " + voice.hiName + " हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगा।";
+    }
+    return "আসসালামু আলাইকুম! আমি " + (voice.bnName || voice.name) +
+           "। আপনার লেখা আমি এভাবেই পড়ে শোনাব।";
+  }
+  function speakGuestLocal(text, voice, lg, key, gen, onStart){
+    ensureVoices().then(function(voices){
+      if (gen !== guestGen) return;
+      var locale = voice.id.split(",")[0].trim();
+      var browserVoice = pickLocalVoiceFrom(voices, lg, voice.gender, locale);
+      if (!browserVoice || maleNeedsGoogleAudio(voice, browserVoice)){
+        // Standard voice fallback, split so long lines still play fully.
+        var chunks = chunkText(text, 190);
+        var urls = chunks.map(function(chunk){
+          return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" +
+            lg + "&ttsspeed=1&q=" + encodeURIComponent(chunk);
+        });
+        guestQueue = urls.slice(1).map(function(src){ return { src: src, voice: voice }; });
+        if (onStart) onStart();
+        playGuestSrc(urls[0], voice, key);
+        return;
+      }
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.voice = browserVoice;
+      u.lang = browserVoice.lang;
+      var p = localProsody(voice, browserVoice, null);
+      u.rate = p.deepen ? p.rate : Math.max(p.rate, 0.95);
+      u.pitch = p.pitch; u.volume = 1;
+      guestKey = key;
+      guestLoadingKey = null;
+      u.onend = u.onerror = function(){
+        if (gen !== guestGen) return;
+        guestKey = null; updateGuestIcons();
+      };
+      if (onStart) onStart();
+      updateGuestIcons();
+      setTimeout(function(){
+        if (gen !== guestGen) return;
+        speechSynthesis.speak(u);
+        setTimeout(updateGuestIcons, 150);
+      }, 50);
+    });
+  }
+  // Natural voice first in every browser; browser voice, then standard voice.
+  function guestSpeak(rawText, voice, lg, key, onStart){
+    var gen = ++guestGen;
+    var text = normalizeText(rawText, lg);
+    var cacheKey = key !== "custom" ? lg + ":" + key : null;
+    if (cacheKey && guestCache[cacheKey]){
+      if (onStart) onStart();
+      playGuestSrc(guestCache[cacheKey], voice, key);
+      return;
+    }
+    guestLoadingKey = key;
+    updateGuestIcons();
+    var attempts = neuralAttempts(voice);
+    var tryAt = function(i){
+      if (i >= attempts.length) return Promise.reject(new Error("no voice"));
+      return synthNeural(text, attempts[i].vid, "-4%", neuralTimeout(voice, 8000),
+                         { format: attempts[i].fmt, pitchHz: voice.pitchHz || 0 })
+        .then(function(blob){ audioFormat = attempts[i].fmt; return blob; })
+        .catch(function(){ return tryAt(i + 1); });
+    };
+    tryAt(0).then(function(blob){
+      if (gen !== guestGen) return;
+      var url = URL.createObjectURL(blob);
+      if (cacheKey) guestCache[cacheKey] = url;
+      if (onStart) onStart();
+      playGuestSrc(url, voice, key);
+    }).catch(function(){
+      if (gen !== guestGen) return;
+      speakGuestLocal(text, voice, lg, key, gen, onStart);
+    });
+  }
+  function renderGuestVoices(){
+    guestGrid.innerHTML = "";
+    VOICES[guestLang].forEach(function(voice, index){
+      var card = document.createElement("div");
+      card.className = "voice-card" + (index === guestVoiceIndex ? " selected" : "");
+      var play = document.createElement("button");
+      play.type = "button";
+      play.className = "voice-play hue-" + voice.hue;
+      play.setAttribute("data-key", "preview:" + index);
+      play.setAttribute("aria-label", "Hear " + voice.name + " free, no login");
+      var icon = document.createElement("span");
+      icon.textContent = "▶";
+      play.appendChild(icon);
+      play.addEventListener("click", function(){ guestPreview(index); });
+      var select = document.createElement("button");
+      select.type = "button";
+      select.className = "voice-select";
+      select.setAttribute("aria-pressed", index === guestVoiceIndex ? "true" : "false");
+      select.innerHTML = '<span class="vname"></span><span class="vplace"></span>' +
+                         '<span class="vtag">✓ Selected</span>';
+      select.querySelector(".vname").textContent = voice.name;
+      select.querySelector(".vplace").textContent = voice.place;
+      select.addEventListener("click", function(){ guestPreview(index); });
+      card.appendChild(play);
+      card.appendChild(select);
+      guestGrid.appendChild(card);
+    });
+    updateGuestIcons();
+  }
+  function guestPreview(index){
+    var key = "preview:" + index;
+    if (guestLoadingKey === key || guestKey === key){ stopGuest(); return; }
+    guestVoiceIndex = index;
+    renderGuestVoices();
+    guestStatus("Playing " + VOICES[guestLang][index].name + " — free, no login needed.", "ok");
+    guestSpeak(guestPreviewText(VOICES[guestLang][index], guestLang),
+               VOICES[guestLang][index], guestLang, key, null);
+  }
+  function setGuestLang(l){
+    var cur = guestTextEl.value.trim();
+    if (cur === GUEST_SAMPLES[guestLang].trim() || cur === "")
+      guestTextEl.value = GUEST_SAMPLES[l];
+    guestLang = l;
+    guestVoiceIndex = 0;
+    stopGuest();
+    $("guestLangEn").setAttribute("aria-pressed", l === "en" ? "true" : "false");
+    $("guestLangBn").setAttribute("aria-pressed", l === "bn" ? "true" : "false");
+    $("guestLangHi").setAttribute("aria-pressed", l === "hi" ? "true" : "false");
+    guestTextEl.lang = l;
+    renderGuestVoices();
+    updateGuestMeta();
+  }
+  $("guestLangEn").addEventListener("click", function(){ setGuestLang("en"); });
+  $("guestLangBn").addEventListener("click", function(){ setGuestLang("bn"); });
+  $("guestLangHi").addEventListener("click", function(){ setGuestLang("hi"); });
+  guestTextEl.addEventListener("input", updateGuestMeta);
+  guestListenBtn.addEventListener("click", function(){
+    if (guestKey === "custom" || guestLoadingKey === "custom"){ stopGuest(); return; }
+    if (guestUsed >= GUEST_LISTENS){ startFlow("generator"); return; }
+    var raw = guestTextEl.value.trim();
+    if (!raw){ guestStatus("Type a short line first, then press Listen Free.", "err"); guestTextEl.focus(); return; }
+    if (raw.length > GUEST_CHARS){
+      guestStatus("Without login you can listen to " + GUEST_CHARS +
+        " characters at a time. Shorten the line, or log in free for longer text.", "err");
+      return;
+    }
+    stopGuest();
+    var voice = VOICES[guestLang][guestVoiceIndex];
+    guestStatus("Making your voice, please wait…");
+    var counted = false;
+    guestSpeak(raw, voice, guestLang, "custom", function(){
+      if (counted) return;
+      counted = true;
+      guestUsed++;
+      updateGuestMeta();
+      guestStatus("Playing free ✅ Log in for longer text and MP3 saving.", "ok");
+    });
+  });
+  $("guestTryBtn").addEventListener("click", function(){
+    $("guestTry").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("guestLoginBtn").addEventListener("click", function(){ startFlow("generator"); });
+  renderGuestVoices();
+  updateGuestMeta();
+})();
 </script>
 </body>
 </html>
