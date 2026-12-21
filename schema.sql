@@ -23,9 +23,11 @@ create table if not exists app_users (
   plan text not null default 'free',     -- free | starter | unlimited
   plan_started_at timestamptz,           -- when the paid plan was taken
   plan_until timestamptz,                -- paid plan expiry (30 days)
-  chars_limit int,                       -- 50000 starter; null free/unlimited
-  chars_used_today int not null default 0,
+  chars_limit int,                       -- 20000 free/day; 50000 starter/month; null unlimited
+  chars_used_today int not null default 0, -- legacy/owner display counter
   usage_date date not null default current_date,
+  free_chars_used int not null default 0, -- Free use in current 24h window
+  free_usage_window_started_at timestamptz, -- Free 20,000/day window start
   disabled boolean not null default false, -- owner can switch account off
   disabled_at timestamptz,
   created_at timestamptz not null default now(),
@@ -40,6 +42,17 @@ create table if not exists app_users (
 alter table app_users add column if not exists disabled boolean not null default false;
 alter table app_users add column if not exists disabled_at timestamptz;
 alter table app_users add column if not exists plan_started_at timestamptz;
+alter table app_users add column if not exists free_chars_used int not null default 0;
+alter table app_users add column if not exists free_usage_window_started_at timestamptz;
+-- Existing Free rows get the new 20,000/day limit and a fresh window.
+update app_users
+set chars_limit = 20000,
+    free_chars_used = 0,
+    free_usage_window_started_at = null,
+    chars_used_today = 0,
+    usage_date = current_date
+where plan = 'free'
+  and (chars_limit is null or chars_limit <> 20000);
 
 create table if not exists auth_otps (
   id uuid primary key default gen_random_uuid(),

@@ -36,7 +36,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 # Bump together with <meta name="app-build"> in public/index.html on every
 # page change: a browser holding an old cached page sees the mismatch via
 # /api/health and reloads itself once onto the new page.
-BUILD_ID = "2026-12-21-seo-worldwide1"
+BUILD_ID = "2026-12-21-free-20000-day3"
 AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "").strip()
 AZURE_REGION = os.environ.get("AZURE_SPEECH_REGION", "").strip()
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
@@ -59,6 +59,11 @@ PAYPAL_PLANS = {
         "chars": None,  # unlimited
     },
 }
+# Account plan limits. Free is a rolling 24-hour allowance: about
+# 30 minutes of voice per day. Starter remains 50,000 characters/month.
+FREE_DAILY_CHARS = 20000
+STARTER_MONTHLY_CHARS = 50000
+FREE_USAGE_WINDOW = timedelta(hours=24)
 # IPN postback endpoint; set to https://ipnpb.sandbox.paypal.com/cgi-bin/webscr for sandbox tests.
 PAYPAL_IPN_VERIFY_URL = os.environ.get(
     "PAYPAL_IPN_VERIFY_URL", "https://ipnpb.paypal.com/cgi-bin/webscr").strip()
@@ -275,7 +280,7 @@ async def _db_list_users():
     try:
         return await _db_request(
             "GET", "app_users",
-            params={"select": base + ",disabled,disabled_at,plan_started_at",
+            params={"select": base + ",disabled,disabled_at,plan_started_at,usage_date,free_chars_used,free_usage_window_started_at",
                     "order": "created_at.desc", "limit": "500"})
     except DatabaseError:
         # Migration not run yet: list still works, nobody shows disabled.
@@ -397,6 +402,88 @@ def _verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(digest, expected)
 
 
+
+def _parse_db_datetime(value):
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _free_usage_state(user: dict, now=None):
+    """Effective Free usage in the current rolling 24-hour window.
+
+    New schema: free_chars_used + free_usage_window_started_at.
+    Before that migration, fall back to chars_used_today + usage_date
+    (UTC calendar day) so deploy-before-migration still enforces 20,000.
+    Returns (used, window_started_at_or_None, reset_at_or_None, new_schema).
+    """
+    now = now or datetime.now(timezone.utc)
+    if "free_chars_used" in user or "free_usage_window_started_at" in user:
+        started = _parse_db_datetime(user.get("free_usage_window_started_at"))
+        used = int(user.get("free_chars_used") or 0)
+        if not started or started + FREE_USAGE_WINDOW <= now:
+            return 0, None, None, True
+        return max(0, used), started, started + FREE_USAGE_WINDOW, True
+    usage_date = str(user.get("usage_date") or "")[:10]
+    if usage_date != now.date().isoformat():
+        return 0, None, None, False
+    reset = datetime(now.year, now.month, now.day, tzinfo=timezone.utc) \
+        + timedelta(days=1)
+    return max(0, int(user.get("chars_used_today") or 0)), None, reset, False
+
+
+def _plan_limit(plan: str):
+    if plan == "free":
+        return FREE_DAILY_CHARS
+    if plan == "starter":
+        return STARTER_MONTHLY_CHARS
+    return None
+
+
+async def _reserve_free_chars(account: dict, chars: int):
+    """Reserve Free-plan characters before synthesis.
+
+    Returns (allowed, used_after_or_before, reset_at, rollback_payload).
+    Reserving first prevents parallel requests bypassing the daily cap;
+    the caller rolls the reservation back if synthesis fails.
+    """
+    now = datetime.now(timezone.utc)
+    used, started, reset_at, new_schema = _free_usage_state(account, now)
+    if used + chars > FREE_DAILY_CHARS:
+        return False, used, reset_at, None
+    new_used = used + chars
+    if new_schema:
+        started = started or now
+        reset_at = started + FREE_USAGE_WINDOW
+        payload = {
+            "free_chars_used": new_used,
+            "free_usage_window_started_at": started.isoformat(),
+            # Keep the legacy display counter in step for Owner Dashboard.
+            "chars_used_today": new_used,
+            "usage_date": now.date().isoformat(),
+            "chars_limit": FREE_DAILY_CHARS,
+        }
+        rollback = dict(payload, free_chars_used=used,
+                        chars_used_today=used)
+        if used == 0:
+            rollback["free_usage_window_started_at"] = None
+    else:
+        reset_at = datetime(now.year, now.month, now.day,
+                             tzinfo=timezone.utc) + timedelta(days=1)
+        payload = {
+            "chars_used_today": new_used,
+            "usage_date": now.date().isoformat(),
+            "chars_limit": FREE_DAILY_CHARS,
+        }
+        rollback = dict(payload, chars_used_today=used)
+    await _db_update_user(account["email"], payload)
+    return True, new_used, reset_at, rollback
+
+
 def _public_user(user: dict) -> dict:
     """Only safe account fields ever leave the server (never hashes).
 
@@ -406,16 +493,25 @@ def _public_user(user: dict) -> dict:
     """
     email = str(user.get("email") or "").strip().lower()
     is_owner = email in OWNER_EMAILS
+    plan = "unlimited" if is_owner else str(user.get("plan") or "free").lower()
+    if plan not in ("free", "starter", "unlimited"):
+        plan = "free"
+    free_used, _started, reset_at, _new_schema = _free_usage_state(user)
+    chars_used = free_used if plan == "free" else int(
+        user.get("chars_used_today") or 0)
     return {
         "email": email,
         "name": str(user.get("name") or email.split("@")[0]).strip(),
         "picture": str(user.get("picture") or ""),
         "provider": str(user.get("provider") or "email"),
-        "plan": "unlimited" if is_owner else str(user.get("plan") or "free"),
+        "plan": plan,
         "planStartedAt": None if is_owner else user.get("plan_started_at"),
         "planUntil": None if is_owner else user.get("plan_until"),
-        "charsLimit": None if is_owner else user.get("chars_limit"),
-        "charsUsedToday": user.get("chars_used_today"),
+        "charsLimit": None if is_owner else _plan_limit(plan),
+        "charsUsedToday": chars_used,
+        "charsUsed": chars_used,
+        "usageResetAt": reset_at.isoformat()
+        if plan == "free" and reset_at else None,
         "isOwner": is_owner,
         # Owner accounts can never be disabled.
         "disabled": bool(user.get("disabled")) and not is_owner,
@@ -799,7 +895,6 @@ async def handle_owner_users(request: web.Request) -> web.Response:
     for row in rows:
         public = _public_user(row)
         public.update({
-            "charsUsedToday": row.get("chars_used_today"),
             "createdAt": row.get("created_at"),
             "lastLoginAt": row.get("last_login_at"),
         })
@@ -860,7 +955,7 @@ async def handle_owner_update_user(request: web.Request) -> web.Response:
             now = datetime.now(timezone.utc)
             payload = {
                 "plan": plan,
-                "chars_limit": 50000 if plan == "starter" else None,
+                "chars_limit": _plan_limit(plan),
                 # Start/end dates saved so Owner Dashboard can show when
                 # the plan was taken, for how long, and when it ends.
                 "plan_started_at": (
@@ -903,13 +998,19 @@ async def handle_owner_update_user(request: web.Request) -> web.Response:
                         status=400)
             payload = {
                 "plan": plan,
-                "chars_limit": 50000 if plan == "starter" else None,
+                "chars_limit": _plan_limit(plan),
                 "plan_started_at": started.isoformat() if started else None,
                 "plan_until": until.isoformat() if until else None,
                 "chars_used_today": 0,
                 "disabled": disabled,
                 "disabled_at": _now_iso() if disabled else None,
             }
+        if action in ("plan", "save"):
+            payload["usage_date"] = datetime.now(timezone.utc).date().isoformat()
+            if "free_chars_used" in existing or \
+                    "free_usage_window_started_at" in existing:
+                payload["free_chars_used"] = 0
+                payload["free_usage_window_started_at"] = None
         user = await _db_update_user(target, payload) \
             or dict(existing, **payload)
     except DatabaseError:
@@ -918,7 +1019,6 @@ async def handle_owner_update_user(request: web.Request) -> web.Response:
             status=502)
     public = _public_user(user)
     public.update({
-        "charsUsedToday": user.get("chars_used_today"),
         "createdAt": user.get("created_at"),
         "lastLoginAt": user.get("last_login_at"),
     })
@@ -1647,6 +1747,9 @@ async def handle_tts(request: web.Request) -> web.Response:
     # checked server-side: a disabled account cannot generate, even with
     # an old session token. Guests keep the daily free quota.
     session_email = _session_email(request)
+    free_reservation = None
+    free_used_after = None
+    free_reset_at = None
     if data.get("guest", True) is False or session_email:
         if not session_email:
             return web.json_response(
@@ -1663,6 +1766,26 @@ async def handle_tts(request: web.Request) -> web.Response:
                     {"error": "Please log in again."}, status=401)
             if _is_disabled(account):
                 return _disabled_response()
+            account_plan = str(account.get("plan") or "free").lower()
+            if account_plan == "free" and session_email not in OWNER_EMAILS:
+                try:
+                    allowed, free_used_after, free_reset_at, \
+                        free_reservation = await _reserve_free_chars(
+                            account, len(text))
+                except DatabaseError:
+                    return web.json_response(
+                        {"error": "Account service is busy. Please try again."},
+                        status=502)
+                if not allowed:
+                    return web.json_response(
+                        {"error": "Free plan limit reached: 20,000 characters "
+                                  "per day (about 30 minutes). It resets "
+                                  "every 24 hours; upgrade for more.",
+                         "code": "free_daily_limit",
+                         "charsLimit": FREE_DAILY_CHARS,
+                         "charsUsedToday": free_used_after,
+                         "usageResetAt": free_reset_at.isoformat()
+                         if free_reset_at else None}, status=429)
     elif not check_quota(ip, len(text)):
         return web.json_response(
             {"error": "Free daily limit finished. Please log in / upgrade."}, status=429
@@ -1690,13 +1813,23 @@ async def handle_tts(request: web.Request) -> web.Response:
             text, voice_name, lang, base_rate, base_pitch,
             auto_emotion, style)
     except Exception as e:  # noqa: BLE001
+        if free_reservation:
+            try:
+                await _db_update_user(session_email, free_reservation)
+            except Exception:  # noqa: BLE001 - best-effort refund
+                log.warning("Free usage rollback failed")
         return web.json_response({"error": str(e)}, status=502)
-    return web.Response(
-        body=audio,
-        content_type="audio/mpeg",
-        headers={"X-Voice-Mode": mode, "Cache-Control": "no-store",
-                 "X-Auto-Emotion": emotion},
-    )
+    headers = {"X-Voice-Mode": mode, "Cache-Control": "no-store",
+               "X-Auto-Emotion": emotion}
+    if free_used_after is not None:
+        headers.update({
+            "X-Plan": "free",
+            "X-Chars-Limit": str(FREE_DAILY_CHARS),
+            "X-Chars-Used-Today": str(free_used_after),
+        })
+        if free_reset_at:
+            headers["X-Usage-Reset-At"] = free_reset_at.isoformat()
+    return web.Response(body=audio, content_type="audio/mpeg", headers=headers)
 
 
 # --- Country detection for pricing display (India: ₹ + UPI, else $ + PayPal) ---
@@ -1950,9 +2083,9 @@ async def handle_terms(request: web.Request) -> web.Response:
 <p>By using AI Voice you agree to these terms.</p>
 <h2>Plans</h2>
 <ul>
-<li>Free Plan: listen free; up to 1,500 characters after login.</li>
-<li>50,000 Characters Plan: $10 by PayPal, or &#8377;800 by UPI scanner.</li>
-<li>Unlimited Plan: $20 by PayPal, or &#8377;1,500 by UPI scanner.</li>
+<li>Free Plan: 20,000 characters per day after login (about 30 minutes of voice), resetting every 24 hours.</li>
+<li>Starter Plan: 50,000 characters per month; $10 by PayPal, or &#8377;800 by UPI scanner.</li>
+<li>Unlimited Plan: no character limit; $20 by PayPal, or &#8377;1,500 by UPI scanner.</li>
 </ul>
 <h2>Activation</h2>
 <p>Paid plans are activated manually. After paying, send the payment
