@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-build" content="2026-12-21-delete-fix1">
+<meta name="app-build" content="2026-12-21-history-play1">
 <meta name="color-scheme" content="light dark">
 <script>
   // Start in the phone/computer's own mode; Settings can switch it after that.
@@ -1604,6 +1604,7 @@
       <h3>Generated Voices</h3>
       <button type="button" class="view-all" id="generatedViewAll">View All</button>
     </div>
+    <p class="history-status" id="generatedStatus" role="status" aria-live="polite"></p>
     <div class="generated-list" id="generatedVoiceList">
       <div class="generated-empty">No voices generated yet.<br>Your newest voices will appear here.</div>
     </div>
@@ -2577,6 +2578,7 @@
     startOtp(email, "reset");
   });
   function logout(){
+    stopHistoryAudio();
     currentUser = null;
     try {
       localStorage.removeItem("aiVoiceToken");
@@ -2952,7 +2954,7 @@
     $("setName").value = name;
     $("setEmail").value = email;
     updatePlan();
-    renderHistory();
+    refreshHistoryViews();
     if (!stayHome) showDash(pendingView || "generator");
   }
   function setSetPasswordStatus(msg, kind){
@@ -3175,6 +3177,7 @@
   historyAudio.preload = "auto";
   var historyPlayingId = null, historyObjectUrl = null;
   var historyDbPromise = null;
+  var historyCacheOwner = "", historyCacheRows = null, historyCachePromise = null;
   var deletedHistoryIds = {};  // stops a late duration/favorite save resurrecting a deleted voice
 
   function historyOwner(){
@@ -3209,22 +3212,40 @@
       });
     });
   }
+  function invalidateHistoryCache(){
+    historyCacheOwner = ""; historyCacheRows = null; historyCachePromise = null;
+  }
   function historyAll(){
     var owner = historyOwner();
     if (!owner) return Promise.resolve([]);
-    return historyTx("readonly", function(store){
+    if (historyCacheRows && historyCacheOwner === owner)
+      return Promise.resolve(historyCacheRows.slice());
+    if (historyCachePromise && historyCacheOwner === owner)
+      return historyCachePromise;
+    historyCacheOwner = owner;
+    historyCachePromise = historyTx("readonly", function(store){
       return store.index("owner").getAll(owner);
     }).then(function(rows){
-      return (rows || []).sort(function(a, b){ return b.createdAt - a.createdAt; });
+      rows = (rows || []).sort(function(a, b){ return b.createdAt - a.createdAt; });
+      if (historyCacheOwner === owner){
+        historyCacheRows = rows; historyCachePromise = null;
+      }
+      return rows.slice();
+    }).catch(function(err){
+      if (historyCacheOwner === owner) historyCachePromise = null;
+      throw err;
     });
+    return historyCachePromise;
   }
   function historyPut(record){
     if (record && deletedHistoryIds[record.id])
       return Promise.reject(new Error("voice deleted"));
-    return historyTx("readwrite", function(store){ return store.put(record); });
+    return historyTx("readwrite", function(store){ return store.put(record); })
+      .then(function(result){ invalidateHistoryCache(); return result; });
   }
   function historyDelete(id){
-    return historyTx("readwrite", function(store){ return store.delete(id); });
+    return historyTx("readwrite", function(store){ return store.delete(id); })
+      .then(function(result){ invalidateHistoryCache(); return result; });
   }
   function historyDeleteAll(){
     var owner = historyOwner();
@@ -3238,10 +3259,10 @@
         if (cursor){ cursor.delete(); cursor.continue(); }
       };
       return req;
-    });
+    }).then(function(result){ invalidateHistoryCache(); return result; });
   }
   function historyStatus(msg, isErr){
-    ["historyStatus", "favoriteStatus"].forEach(function(id){
+    ["historyStatus", "favoriteStatus", "generatedStatus"].forEach(function(id){
       var el = $(id);
       if (!el) return;
       el.textContent = msg || "";
@@ -3276,17 +3297,33 @@
         ? remaining + (remaining === 1 ? " saved voice" : " saved voices") : "";
     if ($("historyClearAll")) $("historyClearAll").hidden = !remaining;
   }
+  function syncHistoryPlayButtons(){
+    document.querySelectorAll("[data-play-id]").forEach(function(btn){
+      var active = btn.getAttribute("data-play-id") === historyPlayingId &&
+        !historyAudio.paused;
+      btn.textContent = active ? "⏸" : "▶";
+      btn.setAttribute("aria-label",
+        active ? "Pause this voice" : "Play this voice");
+    });
+  }
+  function pauseHistoryAudio(){
+    historyAudio.pause();  // keep src + position so Play resumes here
+    syncHistoryPlayButtons();
+  }
   function stopHistoryAudio(){
     historyAudio.pause();
     historyAudio.removeAttribute("src");
+    try { historyAudio.load(); } catch (e) {}
     if (historyObjectUrl){ URL.revokeObjectURL(historyObjectUrl); historyObjectUrl = null; }
     historyPlayingId = null;
-    document.querySelectorAll(".cplay").forEach(function(btn){
-      btn.textContent = "▶";
-      btn.setAttribute("aria-label", "Play this voice");
-    });
+    syncHistoryPlayButtons();
   }
   historyAudio.addEventListener("ended", stopHistoryAudio);
+  historyAudio.addEventListener("error", function(){
+    if (!historyPlayingId) return;
+    stopHistoryAudio();
+    historyStatus("Could not play this voice. Try downloading it instead.", true);
+  });
 
   // ---- Voice duration: measured from the real audio, shown clearly ----
   function measureAudioDuration(blob){
@@ -3432,22 +3469,33 @@
     play.setAttribute("data-play-id", rec.id);
     play.setAttribute("aria-label", "Play this voice");
     play.addEventListener("click", function(){
-      if (historyPlayingId === rec.id && !historyAudio.paused){
-        stopHistoryAudio();
+      // Same voice: pause, then resume from the same place.
+      if (historyPlayingId === rec.id && historyObjectUrl){
+        if (!historyAudio.paused){ pauseHistoryAudio(); return; }
+        stopAudio(); stopPreview();
+        historyAudio.play().then(syncHistoryPlayButtons).catch(function(){
+          syncHistoryPlayButtons();
+          historyStatus("Could not play this voice. Try downloading it instead.", true);
+        });
+        syncHistoryPlayButtons();
+        return;
+      }
+      if (!rec.blob || !rec.blob.size){
+        historyStatus("This saved voice has no audio. Please generate it again.", true);
         return;
       }
       stopAudio(); stopPreview();
-      stopHistoryAudio();
-      historyObjectUrl = URL.createObjectURL(rec.blob);
+      stopHistoryAudio();  // one saved voice at a time
+      var blob = rec.blob.type && rec.blob.type.indexOf("audio/") === 0
+        ? rec.blob : new Blob([rec.blob], { type: "audio/mpeg" });
+      historyObjectUrl = URL.createObjectURL(blob);
       historyAudio.src = historyObjectUrl;
       historyPlayingId = rec.id;
-      document.querySelectorAll("[data-play-id]").forEach(function(btn){
-        if (btn.getAttribute("data-play-id") === rec.id){
-          btn.textContent = "⏸";
-          btn.setAttribute("aria-label", "Pause this voice");
-        }
-      });
-      historyAudio.play().catch(function(){
+      var playPromise = historyAudio.play();
+      syncHistoryPlayButtons();
+      if (playPromise && playPromise.catch) playPromise.catch(function(err){
+        if (historyPlayingId !== rec.id) return;  // switched/paused meanwhile
+        if (err && err.name === "AbortError"){ syncHistoryPlayButtons(); return; }
         stopHistoryAudio();
         historyStatus("Could not play this voice. Try downloading it instead.", true);
       });
@@ -3604,7 +3652,6 @@
     var list = $("creationList");
     if (!list) return Promise.resolve();
     return historyAll().then(function(rows){
-      stopHistoryAudio();
       list.innerHTML = "";
       $("historyCount").textContent = rows.length
         ? rows.length + (rows.length === 1 ? " saved voice" : " saved voices")
@@ -3621,6 +3668,7 @@
       rows.forEach(function(rec){
         list.appendChild(buildHistoryItem(rec, false));
       });
+      syncHistoryPlayButtons();
     }).catch(function(){
       historyStatus("Saved voices could not be loaded in this browser. " +
         "Download each voice with Save MP3 after generating it.", true);
@@ -3644,6 +3692,7 @@
       rows.slice(0, 3).forEach(function(rec){
         list.appendChild(buildHistoryItem(rec, true));
       });
+      syncHistoryPlayButtons();
     }).catch(function(){
       list.innerHTML = '<div class="generated-empty">Saved voices could not be loaded in this browser.</div>';
     });
@@ -3663,6 +3712,7 @@
       favorites.forEach(function(rec){
         list.appendChild(buildHistoryItem(rec, false));
       });
+      syncHistoryPlayButtons();
     }).catch(function(){
       var status = $("favoriteStatus");
       if (status) status.textContent =
