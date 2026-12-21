@@ -351,6 +351,12 @@
   .pass-eye[aria-pressed="true"] .eye-off{display:block}
   .auth-wrap .btn{width:100%;min-height:56px;font-size:18px;border-radius:14px}
   .auth-note{text-align:center;color:var(--muted);font-size:14px;line-height:1.6;margin:14px 0 0}
+  .auth-link{display:block;margin:14px auto 0;background:none;border:0;font:inherit;
+    font-size:15.5px;font-weight:700;color:var(--indigo);cursor:pointer}
+  .owner-users{margin-top:22px;text-align:left}
+  .owner-users h3{margin:0 0 8px}
+  .owner-user{padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.55}
+  .owner-user strong{display:block;overflow-wrap:anywhere}
   /* ===== Sign in with Google ===== */
   .google-auth{margin:0 0 18px;text-align:center}
   .google-btn{display:flex;justify-content:center;min-height:44px}
@@ -401,6 +407,56 @@
   .stat{background:var(--indigo-soft);border-radius:18px;padding:18px;text-align:center}
   .stat .sv{font-size:30px;font-weight:700;color:var(--indigo-dark)}
   .stat .sl{color:var(--muted);font-size:14.5px;margin-top:3px}
+  /* ===== User / Owner dashboard design ===== */
+  .dash{grid-template-columns:252px minmax(0,1fr)}
+  .sidebar{padding:18px 14px;background:linear-gradient(180deg,var(--card),var(--indigo-soft))}
+  .side-profile{padding:6px 10px 16px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+  .side-profile strong{display:block;font-size:18px;line-height:1.35;overflow-wrap:anywhere}
+  .side-profile span{display:block;color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+  .side-plan{display:inline-block;margin-top:9px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);
+    color:#fff;border-radius:999px;padding:5px 13px;font-size:13.5px;font-weight:700}
+  .dash-overview{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:14px;margin-bottom:18px}
+  .dash-card{background:var(--card);border:1px solid var(--line);border-radius:22px;
+    box-shadow:var(--shadow);padding:20px;min-width:0}
+  .dash-card.welcome{background:linear-gradient(140deg,#8b5cf6,#5b21b6);color:#fff;border:0}
+  .dash-card .dc-label{font-size:14px;font-weight:700;letter-spacing:.02em;opacity:.78;margin-bottom:7px}
+  .dash-card .dc-value{font-size:27px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+  .dash-card .dc-sub{color:var(--muted);font-size:14.5px;line-height:1.55;margin-top:7px}
+  .dash-card.welcome .dc-sub{color:rgba(255,255,255,.86)}
+  .usage-track{height:10px;border-radius:99px;background:var(--indigo-soft);overflow:hidden;margin-top:14px}
+  .usage-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#8b5cf6,#6d28d9);
+    transition:width .35s ease}
+  .quick-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+  .quick-actions button{font:inherit;font-size:16.5px;font-weight:700;cursor:pointer;min-height:56px;
+    border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+    padding:12px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .quick-actions button:hover{transform:translateY(-2px);border-color:#8b5cf6;
+    box-shadow:0 10px 22px rgba(109,40,217,.22)}
+  .quick-actions button.primary{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:0}
+  .owner-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+  .owner-user{display:flex;align-items:center;justify-content:space-between;gap:14px;
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:13px 15px;margin-top:10px}
+  .owner-user strong{display:block;overflow-wrap:anywhere}
+  .owner-user span{color:var(--muted);font-size:14px;line-height:1.5}
+  .plan-badge{flex:none;border-radius:999px;padding:6px 13px;font-size:13.5px;font-weight:700;
+    background:var(--indigo-soft);color:var(--indigo-dark);text-transform:capitalize}
+  .plan-badge.paid{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff}
+  @media (max-width:980px){
+    .dash-overview{grid-template-columns:1fr 1fr}
+    .dash-card.welcome{grid-column:1/-1}
+    .owner-stats{grid-template-columns:1fr 1fr}
+  }
+  @media (max-width:640px){
+    .dash-overview,.quick-actions{grid-template-columns:1fr}
+    .owner-stats{grid-template-columns:1fr 1fr}
+    .owner-user{align-items:flex-start;flex-direction:column}
+    .dash-head h2{font-size:25px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .quick-actions button,.usage-fill{transition:none}
+    .quick-actions button:hover{transform:none}
+  }
   /* ===== Settings: Light / Dark mode ===== */
   .theme-toggle{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .theme-toggle button{
@@ -521,6 +577,7 @@
     .pricing{grid-template-columns:1fr}
     .dash{grid-template-columns:1fr}
     .sidebar{position:static;display:grid;grid-template-columns:1fr 1fr;padding:10px;gap:4px}
+    .side-profile{grid-column:1/-1}
     .sidebar button{width:100%;margin-bottom:0;font-size:15px;padding:10px 11px;gap:8px}
     .nav-links{display:none}
     .owner-grid{grid-template-columns:1fr}
@@ -747,8 +804,8 @@
       <p><strong>Can I listen without logging in?</strong> Yes — in “Listen Free — No Login
          Needed” on this page, tap any voice to hear it, or type a short line and press
          “Listen Free”. Log in for longer text, emotion styles and MP3 saving.</p>
-      <p><strong>How do I generate a voice?</strong> Sign in with Google, or sign up /
-         log in with your email and verify the 6-digit code, then in the dashboard enter your text, pick a voice and
+      <p><strong>How do I generate a voice?</strong> Sign in with Google, or sign up with
+         your email, verify the 6-digit code and set a password, then in the dashboard enter your text, pick a voice and
          press “Generate Voice”. Listen first, and save the MP3 if you like it.
          Light Mode and Dark Mode are in Settings inside the dashboard.</p>
       <p><strong>Which browsers does it work in?</strong> All of them — Chrome, Edge, Firefox
@@ -777,18 +834,14 @@
         <button type="button" id="tabSignup" aria-pressed="false">Sign Up</button>
       </div>
       <form id="authForm">
-        <div class="field" id="nameField" hidden>
-          <label for="authName">Your name</label>
-          <input type="text" id="authName" autocomplete="name" placeholder="e.g. Your Name">
-        </div>
         <div class="field">
           <label for="authEmail">Email</label>
           <input type="email" id="authEmail" autocomplete="email" required placeholder="you@example.com">
         </div>
-        <div class="field">
+        <div class="field" id="passwordField">
           <label for="authPass">Password</label>
           <div class="pass-wrap">
-            <input type="password" id="authPass" autocomplete="current-password" required minlength="4" placeholder="••••••••">
+            <input type="password" id="authPass" autocomplete="current-password" required minlength="8" placeholder="••••••••">
             <button type="button" class="pass-eye" id="togglePass" aria-label="Show password" aria-pressed="false" title="Show password">
               <svg class="eye-on" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
               <svg class="eye-off" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.6A10.8 10.8 0 0 1 12 4.5c6.5 0 10 7.5 10 7.5a17.6 17.6 0 0 1-3.3 3.9M6.6 6.9A16.9 16.9 0 0 0 2 12s3.5 7.5 10 7.5c1.2 0 2.3-.3 3.3-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>
@@ -796,6 +849,8 @@
           </div>
         </div>
         <button type="submit" class="btn primary" id="authSubmit">Log In</button>
+        <p class="otp-status" id="authStatus" role="status" aria-live="polite"></p>
+        <button type="button" class="auth-link" id="forgotPass">Forgot password?</button>
       </form>
       <form id="otpPanel" hidden>
         <p class="otp-demo">We sent a 6-digit code to your email.
@@ -815,7 +870,23 @@
           <button type="button" id="otpResend" disabled>Resend code</button>
         </div>
       </form>
-      <p class="auth-note" id="authNote">Your login stays in this session on this device — log in again after closing the page.</p>
+      <form id="setPasswordPanel" hidden>
+        <div class="field" id="setNameField">
+          <label for="setNameInput">Your name</label>
+          <input type="text" id="setNameInput" autocomplete="name" placeholder="e.g. Your Name">
+        </div>
+        <div class="field">
+          <label for="newPass">Set password</label>
+          <input type="password" id="newPass" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters">
+        </div>
+        <div class="field">
+          <label for="newPass2">Type password again</label>
+          <input type="password" id="newPass2" autocomplete="new-password" required minlength="8" placeholder="••••••••">
+        </div>
+        <button type="submit" class="btn primary" id="setPasswordSubmit">Set Password &amp; Start</button>
+        <p class="otp-status" id="setPasswordStatus" role="status" aria-live="polite"></p>
+      </form>
+      <p class="auth-note" id="authNote">Your account works on phone and computer. Saved History voices stay in this browser.</p>
     </div>
   </section>
 
@@ -823,6 +894,11 @@
   <section id="dashView" hidden>
     <div class="dash">
       <aside class="sidebar" aria-label="Dashboard menu">
+        <div class="side-profile">
+          <strong id="sideName">Your Account</strong>
+          <span id="sideEmail"></span>
+          <span class="side-plan" id="sidePlan">Free Plan</span>
+        </div>
         <button type="button" data-dash="generator" aria-current="page">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
           Voice Generator</button>
@@ -832,7 +908,7 @@
         <button type="button" data-dash="plans">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8l4 4 5-6 5 6 4-4v10H3z"/></svg>
           Plans &amp; Upgrade</button>
-        <button type="button" data-dash="owner">
+        <button type="button" data-dash="owner" id="ownerNav" hidden>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
           Owner Dashboard</button>
         <button type="button" data-dash="settings">
@@ -951,6 +1027,29 @@
             <h2>AI Voice Generator</h2>
             <p>Convert your text into natural and realistic voice — in English, Bangla and Hindi.</p>
           </div>
+          <div class="dash-overview" aria-label="Account overview">
+            <section class="dash-card welcome">
+              <div class="dc-label">Welcome back</div>
+              <div class="dc-value" id="dashWelcome">Your Dashboard</div>
+              <div class="dc-sub" id="dashAccountEmail">Generate, listen and save natural voices.</div>
+            </section>
+            <section class="dash-card">
+              <div class="dc-label">Current Plan</div>
+              <div class="dc-value" id="dashPlanValue">Free Plan</div>
+              <div class="dc-sub" id="dashPlanSub">Upgrade any time for more characters.</div>
+            </section>
+            <section class="dash-card">
+              <div class="dc-label">Characters</div>
+              <div class="dc-value" id="dashUsageValue">—</div>
+              <div class="dc-sub" id="dashUsageSub">Your plan usage will appear here.</div>
+              <div class="usage-track" aria-hidden="true"><div class="usage-fill" id="dashUsageFill"></div></div>
+            </section>
+          </div>
+          <div class="quick-actions" aria-label="Quick actions">
+            <button type="button" class="primary" id="quickGenerate">Generate Voice</button>
+            <button type="button" id="quickHistory">My Voice / History</button>
+            <button type="button" id="quickPlans">Plans &amp; Upgrade</button>
+          </div>
           <p class="edge-note" id="edgeNote" hidden></p>
           <div class="plan-bar" id="planBar">
             <div class="plan-info">
@@ -1039,7 +1138,7 @@
         <div id="view-owner" hidden>
           <div class="dash-head">
             <h2>Owner Dashboard</h2>
-            <p>Change the price, free limit and payment scanner here — changes apply instantly.</p>
+            <p>Users, subscriptions and payment settings — visible only to the owner account.</p>
           </div>
           <section class="card" id="ownerGate">
             <div class="field">
@@ -1050,11 +1149,15 @@
             <p class="pay-status" id="ownerStatus" role="status" aria-live="polite"></p>
           </section>
           <section class="card" id="ownerPanel" hidden>
-            <div class="owner-grid" style="margin-bottom:20px">
-              <div class="stat"><div class="sv" id="statGen">0</div><div class="sl">Voices generated this session</div></div>
-              <div class="stat"><div class="sv" id="statChars">0</div><div class="sl">Free characters used</div></div>
-              <div class="stat"><div class="sv" id="statPlan">Free</div><div class="sl">Current plan</div></div>
+            <div class="owner-stats" aria-label="Owner summary">
+              <div class="stat"><div class="sv" id="statTotalUsers">—</div><div class="sl">Total users</div></div>
+              <div class="stat"><div class="sv" id="statPaidUsers">—</div><div class="sl">Paid subscriptions</div></div>
+              <div class="stat"><div class="sv" id="statFreeUsers">—</div><div class="sl">Free users</div></div>
               <div class="stat"><div class="sv" id="statPrice">$10 / $20</div><div class="sl">Paid plan prices</div></div>
+              <div class="stat"><div class="sv" id="statStarterUsers">—</div><div class="sl">50,000 character plan</div></div>
+              <div class="stat"><div class="sv" id="statUnlimitedUsers">—</div><div class="sl">Unlimited plan</div></div>
+              <div class="stat"><div class="sv" id="statGen">0</div><div class="sl">Voices generated this session</div></div>
+              <div class="stat"><div class="sv" id="statPlan">Free</div><div class="sl">Your current plan</div></div>
             </div>
             <div class="field">
               <label for="setUpi">Your UPI ID (the scanner is generated from this)</label>
@@ -1094,6 +1197,11 @@
             </div>
             <button type="button" class="btn primary" id="ownerApply">Apply Settings</button>
             <p class="pay-status" id="ownerApplyStatus" role="status" aria-live="polite"></p>
+            <div class="owner-users">
+              <h3>Recent Users &amp; Subscriptions</h3>
+              <p class="pay-status" id="ownerUsersStatus" role="status" aria-live="polite"></p>
+              <div id="ownerUsersList"></div>
+            </div>
             <p class="auth-note" style="text-align:left">Settings apply to this session. To make them
                permanent for everyone, share the UPI ID, price and PIN and they will be built into the page.</p>
           </section>
@@ -1306,6 +1414,27 @@
     if ($("statChars")) $("statChars").textContent = freeUsed;
     var freeLi = document.querySelector(".compare li");
     if (freeLi) freeLi.textContent = "Up to " + FREE_CHARS + " characters of voice in total";
+    // User dashboard overview (real account/plan data when available).
+    if ($("sidePlan")) $("sidePlan").textContent = planDisplayName();
+    if ($("dashPlanValue")) $("dashPlanValue").textContent = planDisplayName();
+    if ($("dashPlanSub")) $("dashPlanSub").textContent =
+      currentPlan === "unlimited" ? "No character limit on your account." :
+      currentPlan === "starter" ? "50,000 characters included in your plan." :
+      "Free plan — upgrade any time for more characters.";
+    var serverUsed = (typeof currentUser !== "undefined" && currentUser &&
+      typeof currentUser.charsUsedToday === "number")
+      ? currentUser.charsUsedToday : null;
+    var used = serverUsed !== null ? serverUsed : freeUsed;
+    if ($("dashUsageValue")) $("dashUsageValue").textContent =
+      currentPlan === "unlimited" ? "Unlimited" :
+      Math.max(0, limit - used).toLocaleString("en-US") + " left";
+    if ($("dashUsageSub")) $("dashUsageSub").textContent =
+      currentPlan === "unlimited" ? "Generate as much as you like." :
+      used.toLocaleString("en-US") + " of " + limit.toLocaleString("en-US") +
+      " characters used" + (serverUsed !== null ? " today." : " in this session.");
+    if ($("dashUsageFill")) $("dashUsageFill").style.width =
+      currentPlan === "unlimited" ? "100%" :
+      Math.min(100, Math.max(0, used / limit * 100)) + "%";
   }
   function openPayCard(){
     if (currentUser) showDash("plans");
@@ -1444,6 +1573,7 @@
   }
   function showDash(view){
     if (!currentUser){ pendingView = view || "generator"; showAuth("login"); return; }
+    if (view === "owner" && !currentUser.isOwner) view = "generator";
     showOnly("dashView");
     ["generator","creations","plans","owner","settings"].forEach(function(v){
       $("view-" + v).hidden = v !== view;
@@ -1454,15 +1584,26 @@
     });
     if (view === "creations") renderHistory();
   }
+  function setAuthStatus(msg, kind){
+    var el = $("authStatus");
+    el.textContent = msg || "";
+    el.className = "otp-status" + (kind ? " " + kind : "");
+  }
   function setAuthMode(mode){
     authMode = mode;
     $("tabLogin").setAttribute("aria-pressed", mode === "login" ? "true" : "false");
     $("tabSignup").setAttribute("aria-pressed", mode === "signup" ? "true" : "false");
-    $("nameField").hidden = mode !== "signup";
+    // Signup asks ONLY for email + OTP. Password is set after OTP verify.
+    $("passwordField").hidden = mode === "signup";
+    $("authPass").required = mode !== "signup";
+    $("forgotPass").hidden = mode === "signup";
     $("authTitle").textContent = mode === "signup" ? "Create Free Account" : "Welcome Back";
-    $("authSubmit").textContent = mode === "signup" ? "Sign Up & Start" : "Log In";
-    $("authPass").setAttribute("autocomplete",
-      mode === "signup" ? "new-password" : "current-password");
+    $("authSub").textContent = mode === "signup"
+      ? "Enter your email. We will send a 6-digit code, then you set your password."
+      : "Log in with your email and password to open your dashboard.";
+    $("authSubmit").textContent = mode === "signup" ? "Send Email Code" : "Log In";
+    $("authPass").setAttribute("autocomplete", "current-password");
+    setAuthStatus("");
     resetPassVisibility();
   }
   $("tabLogin").addEventListener("click", function(){ setAuthMode("login"); });
@@ -1496,20 +1637,72 @@
       showDash(btn.getAttribute("data-dash"));
     });
   });
+  $("quickGenerate").addEventListener("click", function(){
+    showDash("generator");
+    setTimeout(function(){ $("text").focus(); }, 80);
+  });
+  $("quickHistory").addEventListener("click", function(){ showDash("creations"); });
+  $("quickPlans").addEventListener("click", function(){ showDash("plans"); });
+  function finishAuthResponse(d){
+    try {
+      localStorage.setItem("aiVoiceToken", d.token || "");
+      localStorage.setItem("aiVoiceUser", JSON.stringify({
+        name: d.name, email: d.email, picture: d.picture || "",
+        provider: d.provider || "email", plan: d.plan || "free",
+        isOwner: !!d.isOwner, charsUsedToday: d.charsUsedToday,
+        planUntil: d.planUntil || null
+      }));
+    } catch(e){}
+    resetOtpPanel();
+    completeLogin(d.name || d.email.split("@")[0], d.email,
+                  d.picture || "", d.provider || "email", d.plan || "free",
+                  false, d);
+  }
   $("authForm").addEventListener("submit", function(ev){
     ev.preventDefault();
-    var email = $("authEmail").value.trim();
-    var name = $("authName").value.trim() ||
-      email.split("@")[0].replace(/[._-]+/g, " ");
-    startOtp(name, email);
+    var email = $("authEmail").value.trim().toLowerCase();
+    if (authMode === "signup"){ startOtp(email, "signup"); return; }
+    var btn = $("authSubmit");
+    btn.disabled = true;
+    setAuthStatus("Logging in…", "");
+    fetch("/api/auth/login", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({email: email, password: $("authPass").value})})
+      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+      .then(function(res){
+        btn.disabled = false;
+        if (!res.ok || !res.d || !res.d.email){
+          setAuthStatus((res.d && res.d.error) || "Login failed. Please try again.", "err");
+          return;
+        }
+        $("authPass").value = "";
+        finishAuthResponse(res.d);
+      })
+      .catch(function(){
+        btn.disabled = false;
+        setAuthStatus("Could not reach the server. Check your internet and try again.", "err");
+      });
+  });
+  $("forgotPass").addEventListener("click", function(){
+    var email = $("authEmail").value.trim().toLowerCase();
+    if (!email){
+      setAuthStatus("Type your email first, then tap Forgot password.", "err");
+      $("authEmail").focus();
+      return;
+    }
+    startOtp(email, "reset");
   });
   function logout(){
     currentUser = null;
-    try { localStorage.removeItem("aiVoiceToken"); } catch(e){}
+    try {
+      localStorage.removeItem("aiVoiceToken");
+      localStorage.removeItem("aiVoiceUser");
+    } catch(e){}
+    currentPlan = "free"; freeUsed = 0; updatePlan();
     stopAudio(); stopPreview(); stopHistoryAudio();
     $("userChip").classList.remove("show");
     $("userAvatar").textContent = "A";
     $("authButtons").hidden = false;
+    $("ownerNav").hidden = true;
     $("authPass").value = "";
     resetPassVisibility();
     resetOtpPanel();
@@ -1569,11 +1762,8 @@
             "Google sign-in could not be verified. Please try again.", "err");
           return;
         }
-        try { localStorage.setItem("aiVoiceToken", res.d.token || ""); } catch(e){}
         setGoogleStatus("", "");
-        resetOtpPanel();
-        completeLogin(res.d.name || res.d.email.split("@")[0], res.d.email,
-                      res.d.picture || "", "google");
+        finishAuthResponse(res.d);
       })
       .catch(function(){
         googleSigningIn = false;
@@ -1624,7 +1814,7 @@
     });
 
   // ===== Email OTP verification (after sign in / sign up) =====
-  var pendingAuth = null, otpTimer = null, otpSending = false;
+  var pendingAuth = null, otpTimer = null, otpSending = false, passwordSetup = null;
   var otpInputs = Array.prototype.slice.call(document.querySelectorAll("#otpBoxes input"));
   function setOtpStatus(msg, kind){
     var s = $("otpStatus");
@@ -1664,11 +1854,20 @@
     clearOtpBoxes();
     setOtpStatus("Sending code to your email…", "");
     fetch("/api/auth/otp/send", {method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({email: pendingAuth.email, name: pendingAuth.name})})
+      body: JSON.stringify({email: pendingAuth.email, purpose: pendingAuth.purpose})})
       .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
       .then(function(res){
         otpSending = false;
         if (!res.ok){
+          if (res.d && res.d.code === "account_exists"){
+            var existingEmail = pendingAuth.email;
+            resetOtpPanel();
+            setAuthMode("login");
+            $("authEmail").value = existingEmail;
+            setAuthStatus(res.d.error, "err");
+            $("authPass").focus();
+            return;
+          }
           setOtpStatus((res.d && res.d.error) || "Could not send the code. Please try again.", "err");
           stopResendTimer();
           $("otpResend").disabled = false;
@@ -1687,8 +1886,10 @@
         $("otpResend").textContent = "Resend code";
       });
   }
-  function startOtp(name, email){
-    pendingAuth = { name: name, email: email };
+  function startOtp(email, purpose){
+    pendingAuth = { email: email, purpose: purpose || "signup" };
+    passwordSetup = null;
+    $("setPasswordPanel").hidden = true;
     $("authForm").hidden = true;
     $("authTabs").hidden = true;
     $("googleAuth").hidden = true;
@@ -1696,8 +1897,9 @@
     $("authNote").hidden = true;
     $("otpPanel").hidden = false;
     $("authTitle").textContent = "Verify Your Email";
-    $("authSub").textContent =
-      "Enter the 6-digit code for " + email + " to finish signing in.";
+    $("authSub").textContent = pendingAuth.purpose === "reset"
+      ? "Enter the 6-digit code for " + email + ", then set a new password."
+      : "Enter the 6-digit code for " + email + ", then set your password.";
     setOtpStatus("");
     sendOtp();
     otpInputs[0].focus();
@@ -1705,7 +1907,11 @@
   function resetOtpPanel(){
     stopResendTimer();
     pendingAuth = null;
+    passwordSetup = null;
     $("otpPanel").hidden = true;
+    $("setPasswordPanel").hidden = true;
+    $("newPass").value = "";
+    $("newPass2").value = "";
     $("authForm").hidden = false;
     $("authTabs").hidden = false;
     $("googleAuth").hidden = false;
@@ -1714,9 +1920,21 @@
     clearOtpBoxes();
     setOtpStatus("");
   }
-  function completeLogin(name, email, picture, provider){
+  function completeLogin(name, email, picture, provider, plan, stayHome, data){
+    data = data || {};
     currentUser = { name: name, email: email, picture: picture || "",
-                    provider: provider || "email" };
+                    provider: provider || "email",
+                    isOwner: !!data.isOwner,
+                    charsUsedToday: (typeof data.charsUsedToday === "number"
+                      ? data.charsUsedToday : null),
+                    planUntil: data.planUntil || null };
+    $("ownerNav").hidden = !currentUser.isOwner;
+    $("sideName").textContent = name;
+    $("sideEmail").textContent = email;
+    $("dashWelcome").textContent = name;
+    $("dashAccountEmail").textContent = email;
+    if (plan === "starter" || plan === "unlimited" || plan === "free")
+      currentPlan = plan;
     $("userName").textContent = name;
     if (picture){
       var img = document.createElement("img");
@@ -1734,8 +1952,74 @@
     $("setEmail").value = email;
     updatePlan();
     renderHistory();
-    showDash(pendingView || "generator");
+    if (!stayHome) showDash(pendingView || "generator");
   }
+  function setSetPasswordStatus(msg, kind){
+    var el = $("setPasswordStatus");
+    el.textContent = msg || "";
+    el.className = "otp-status" + (kind ? " " + kind : "");
+  }
+  function showSetPassword(setup){
+    passwordSetup = setup;
+    pendingAuth = null;
+    stopResendTimer();
+    $("otpPanel").hidden = true;
+    $("setPasswordPanel").hidden = false;
+    $("setNameField").hidden = setup.purpose !== "signup";
+    $("authTitle").textContent = setup.purpose === "reset"
+      ? "Set New Password" : "Set Your Password";
+    $("authSub").textContent = setup.purpose === "reset"
+      ? "Email verified. Set a new password for " + setup.email + "."
+      : "Email verified. Set a password — next time, log in with email and password.";
+    $("setPasswordSubmit").textContent = setup.purpose === "reset"
+      ? "Set New Password & Log In" : "Set Password & Start";
+    setSetPasswordStatus("");
+    (setup.purpose === "signup" ? $("setNameInput") : $("newPass")).focus();
+  }
+  $("setPasswordPanel").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    if (!passwordSetup) return;
+    var pass = $("newPass").value, pass2 = $("newPass2").value;
+    if (pass.length < 8){
+      setSetPasswordStatus("Password must be at least 8 characters.", "err");
+      return;
+    }
+    if (pass !== pass2){
+      setSetPasswordStatus("Both passwords must match.", "err");
+      return;
+    }
+    var btn = $("setPasswordSubmit");
+    btn.disabled = true;
+    setSetPasswordStatus("Saving your account…", "");
+    fetch("/api/auth/password/set", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({
+        setupToken: passwordSetup.setupToken,
+        name: $("setNameInput").value.trim(),
+        password: pass
+      })})
+      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+      .then(function(res){
+        btn.disabled = false;
+        if (!res.ok || !res.d || !res.d.email){
+          if (res.d && res.d.code === "account_exists"){
+            var existingEmail = passwordSetup.email;
+            resetOtpPanel();
+            setAuthMode("login");
+            $("authEmail").value = existingEmail;
+            setAuthStatus(res.d.error, "err");
+            return;
+          }
+          setSetPasswordStatus((res.d && res.d.error) ||
+            "Could not save the password. Please try again.", "err");
+          return;
+        }
+        finishAuthResponse(res.d);
+      })
+      .catch(function(){
+        btn.disabled = false;
+        setSetPasswordStatus("Could not reach the server. Check your internet and try again.", "err");
+      });
+  });
   $("otpPanel").addEventListener("submit", function(ev){
     ev.preventDefault();
     if (!pendingAuth) return;
@@ -1748,7 +2032,7 @@
     $("otpVerify").disabled = true;
     setOtpStatus("Verifying…", "");
     fetch("/api/auth/otp/verify", {method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({email: auth.email, code: entered})})
+      body: JSON.stringify({email: auth.email, purpose: auth.purpose, code: entered})})
       .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
       .then(function(res){
         $("otpVerify").disabled = false;
@@ -1758,9 +2042,11 @@
           setOtpStatus((res.d && res.d.error) || "Wrong code. Please try again.", "err");
           return;
         }
-        try { localStorage.setItem("aiVoiceToken", res.d.token || ""); } catch(e){}
-        resetOtpPanel();
-        completeLogin(auth.name, auth.email);
+        showSetPassword({
+          email: res.d.email || auth.email,
+          purpose: res.d.purpose || auth.purpose,
+          setupToken: res.d.setupToken || ""
+        });
       })
       .catch(function(){
         $("otpVerify").disabled = false;
@@ -1797,6 +2083,38 @@
       fillOtp(clip ? clip.getData("text") : "");
     });
   });
+
+  // Stay logged in on this device; account itself lives in the database,
+  // so the same email + password / Google login works on another device.
+  (function restoreSession(){
+    var token = "";
+    try { token = localStorage.getItem("aiVoiceToken") || ""; } catch(e){}
+    if (!token) return;
+    fetch("/api/auth/me", {headers:{"Authorization":"Bearer " + token}})
+      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+      .then(function(res){
+        if (!res.ok || !res.d || !res.d.email){
+          try {
+            localStorage.removeItem("aiVoiceToken");
+            localStorage.removeItem("aiVoiceUser");
+          } catch(e){}
+          return;
+        }
+        try {
+          localStorage.setItem("aiVoiceToken", res.d.token || token);
+          localStorage.setItem("aiVoiceUser", JSON.stringify({
+            name: res.d.name, email: res.d.email, picture: res.d.picture || "",
+            provider: res.d.provider || "email", plan: res.d.plan || "free",
+            isOwner: !!res.d.isOwner, charsUsedToday: res.d.charsUsedToday,
+            planUntil: res.d.planUntil || null
+          }));
+        } catch(e){}
+        completeLogin(res.d.name || res.d.email.split("@")[0], res.d.email,
+                      res.d.picture || "", res.d.provider || "email",
+                      res.d.plan || "free", true, res.d);
+      })
+      .catch(function(){ /* offline: guest page still works */ });
+  })();
 
   // ===== My Voice / History (saved in this browser, per login email) =====
   // The real MP3 of every generated voice is stored in IndexedDB, so it
@@ -2076,6 +2394,7 @@
         $("setGuestChars").value = GUEST_CHARS;
         $("setGuestListens").value = GUEST_LISTENS;
         updatePlan();
+        loadOwnerUsers();
       } else {
         $("ownerStatus").textContent = "PIN does not match.";
         $("ownerStatus").className = "pay-status err";
@@ -2085,6 +2404,65 @@
       $("ownerStatus").className = "pay-status err";
     });
   });
+  function loadOwnerUsers(){
+    var status = $("ownerUsersStatus"), list = $("ownerUsersList");
+    var token = "";
+    try { token = localStorage.getItem("aiVoiceToken") || ""; } catch(e){}
+    status.textContent = "Loading users…";
+    status.className = "pay-status";
+    list.textContent = "";
+    fetch("/api/owner/users", {headers:{"Authorization":"Bearer " + token}})
+      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+      .then(function(res){
+        if (!res.ok){
+          ["statTotalUsers","statPaidUsers","statFreeUsers",
+           "statStarterUsers","statUnlimitedUsers"].forEach(function(id){
+            $(id).textContent = "—";
+          });
+          status.textContent = (res.d && res.d.error) ||
+            "Users will appear here after database login is connected.";
+          status.className = "pay-status err";
+          return;
+        }
+        var users = (res.d && (res.d.recentUsers || res.d.users)) || [];
+        var summary = (res.d && res.d.summary) || {};
+        $("statTotalUsers").textContent =
+          summary.totalUsers + (summary.capped ? "+" : "");
+        $("statPaidUsers").textContent = summary.paidUsers;
+        $("statFreeUsers").textContent = summary.freeUsers;
+        $("statStarterUsers").textContent = summary.starterUsers;
+        $("statUnlimitedUsers").textContent = summary.unlimitedUsers;
+        status.textContent = summary.totalUsers + " user account(s)" +
+          (summary.capped ? " (showing recent users)" : "");
+        status.className = "pay-status ok";
+        users.forEach(function(u){
+          var row = document.createElement("div");
+          row.className = "owner-user";
+          var title = document.createElement("strong");
+          title.textContent = (u.name || "") + " — " + (u.email || "");
+          var detail = document.createElement("span");
+          detail.textContent = "Plan: " + (u.plan || "free") +
+            (u.planUntil ? " until " + String(u.planUntil).slice(0, 10) : "") +
+            " · Login: " + (u.provider || "email") +
+            (u.createdAt ? " · Joined " + String(u.createdAt).slice(0, 10) : "");
+          var left = document.createElement("div");
+          left.appendChild(title);
+          left.appendChild(detail);
+          var badge = document.createElement("span");
+          badge.className = "plan-badge" +
+            (u.plan === "starter" || u.plan === "unlimited" ? " paid" : "");
+          badge.textContent = u.plan === "starter" ? "50,000 Plan" :
+            u.plan === "unlimited" ? "Unlimited" : "Free";
+          row.appendChild(left);
+          row.appendChild(badge);
+          list.appendChild(row);
+        });
+      })
+      .catch(function(){
+        status.textContent = "Could not load users. Check your internet.";
+        status.className = "pay-status err";
+      });
+  }
   $("ownerApply").addEventListener("click", function(){
     UPI_ID = $("setUpi").value.trim();
     var pp = $("setPaypal").value.trim();
