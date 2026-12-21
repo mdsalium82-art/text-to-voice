@@ -1640,6 +1640,11 @@
   var localGen = 0;      // cancels pending browser-voice utterances
   var cur = 0, playing = false, waiting = false, loadedIndex = -1;
   var genId = 0, generating = false, generationDone = null;
+  // Snapshot of exactly what the current generated audio was made from.
+  // If the user edits the text (or changes voice/language/speed/
+  // instruction) afterwards, the old audio is stale: Play must generate
+  // the NEW text instead of replaying the previous recording.
+  var generatedSnapshot = null, pendingAutoPlay = false;
   var audio = new Audio();
   audio.preload = "auto";
 
@@ -3141,12 +3146,24 @@
   function updateCount(){
     countEl.textContent = textEl.value.trim().length + " characters";
   }
-  textEl.addEventListener("input", updateCount);
+  textEl.addEventListener("input", function(){
+    updateCount();
+    updateVoiceNote();
+    refreshStaleUi();
+  });
   updateCount();
 
+  function dashboardCustomPending(){
+    var raw = textEl.value.trim();
+    if (!raw || raw === SAMPLES[lang].trim()) return false;
+    return !parts.length || voiceIsStale();
+  }
   function updateVoiceNote(){
-    voiceNote.textContent =
-      "Tap a voice to hear a preview. Original natural male and female voices — works in all browsers, Chrome included.";
+    voiceNote.textContent = dashboardCustomPending()
+      ? "Tap a voice to hear YOUR text in that voice. " +
+        "Or press Generate Voice above."
+      : "Tap a voice to hear a preview. Original natural male and female " +
+        "voices — works in all browsers, Chrome included.";
   }
   function showEdgeNote(){
     var note = $("edgeNote");
@@ -3272,6 +3289,17 @@
   function previewVoice(index){
     var voice = VOICES[lang][index];
     var key = lang + ":" + index;
+    // New custom text waiting? Tapping an artist must speak THAT text in
+    // the tapped voice — never the old cached sample introduction.
+    if (dashboardCustomPending()){
+      ++previewGen;
+      stopPreview();
+      selectVoice(index, true);
+      pendingAutoPlay = true;
+      setStatus("Generating your text in " + voice.name + " voice, please wait…");
+      makeBtn.click();
+      return;
+    }
     if (previewLoadingKey === key){ stopPreview(); return; }
     var gen = ++previewGen;
     selectVoice(index, true);
@@ -3371,11 +3399,30 @@
   updateVoiceNote();
   showEdgeNote();
 
+  function currentGenSnapshot(){
+    return [lang, voiceIndex, speed,
+            instructionEl.value.trim(), textEl.value.trim()].join("\u0001");
+  }
+  function voiceIsStale(){
+    return !!parts.length && generatedSnapshot !== null &&
+           generatedSnapshot !== currentGenSnapshot();
+  }
+  function refreshStaleUi(){
+    if (!parts.length) return;
+    if (voiceIsStale()){
+      if (!playing) playBtn.textContent = "▶ Play New Text";
+      setStatus("Changed — press ▶ Play New Text or Generate Voice " +
+                "to hear your text with the new settings.");
+    } else if (!playing){
+      playBtn.textContent = "▶ Play";
+    }
+  }
   function settingsChanged(what){
+    updateVoiceNote();
     if (!parts.length) return;
     if (what === "speed" && engine === "google"){ applyRate(); return; }
     if (what === "speed" && engine === "local") return;
-    setStatus("Settings changed — press Generate Voice again.");
+    refreshStaleUi();
   }
   function setLang(l){
     var curText = textEl.value.trim();
@@ -3926,6 +3973,7 @@
                                  Math.max(timeoutMs || 30000, 90000)) : null;
     return fetch("/api/tts", {
       method: "POST",
+      cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         text: text,
@@ -4045,7 +4093,7 @@
     localGen++;
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     wave.classList.remove("playing");
-    playBtn.textContent = "▶ Play";
+    playBtn.textContent = voiceIsStale() ? "▶ Play New Text" : "▶ Play";
   }
   function speakLocalPart(index){
     if (index >= localChunks.length){
@@ -4146,6 +4194,14 @@
   });
 
   playBtn.addEventListener("click", function(){
+    if (voiceIsStale()){
+      // Text/settings changed since this audio was made: generate the
+      // NEW text and play it — do not replay the old recording.
+      pendingAutoPlay = true;
+      setStatus("Generating your new text, please wait…");
+      makeBtn.click();
+      return;
+    }
     if (!parts.length) return;
     if (playing){ stopAudio(); setStatus("Paused. Press ▶ Play to listen again."); return; }
     if (barFill.style.width === "100%"){ cur = 0; loadedIndex = -1; barFill.style.width = "0"; }
@@ -4160,6 +4216,8 @@
   delBtn.addEventListener("click", function(){
     genId++;
     generating = false;
+    generatedSnapshot = null;
+    pendingAutoPlay = false;
     stopAudio();
     clearParts();
     audio.removeAttribute("src"); audio.load();
@@ -4235,6 +4293,8 @@
   }
 
   makeBtn.addEventListener("click", function(){
+    var autoPlay = pendingAutoPlay;
+    pendingAutoPlay = false;
     if (!currentUser){ pendingView = "generator"; showAuth("login"); return; }
     var raw = textEl.value.trim();
     if (!raw){ setStatus("Enter some text first.", "err"); textEl.focus(); return; }
@@ -4251,6 +4311,7 @@
       updatePlan();
     }
     var id = ++genId;
+    generatedSnapshot = currentGenSnapshot();
     stopAudio();
     clearParts();
     generating = false;
@@ -4322,8 +4383,10 @@
         ? "Voice ready ✅ That voice is unavailable right now, so the nearest voice was used. Press ▶ Play."
         : "Voice ready ✅ Press ▶ Play.", "ok");
       updateMeta();
+      updateVoiceNote();
       playerCard.scrollIntoView({behavior:"smooth", block:"nearest"});
       generateRest(id, styleSnap);
+      if (autoPlay) playPart(0);
     }).catch(function(){
       if (id !== genId) return null;
       return ensureVoices().then(function(){
@@ -4338,17 +4401,17 @@
           splitSentences(text).forEach(function(s){
             splitLong(s, 220).forEach(function(p){ localChunks.push(p); });
           });
-          setStatus(gender === "male"
-            ? "Male voice ready ✅ Press ▶ Play."
-            : "Voice ready ✅ Press ▶ Play — it will use the best voice available in this browser.", "ok");
+          setStatus("Natural voice could not be made — your new text is " +
+            "ready in the browser voice. Press ▶ Play.", "err");
         } else {
           engine = "google";
-          setStatus(gender === "male"
-            ? "Voice ready ✅ Press ▶ Play."
-            : "Voice ready ✅ Press ▶ Play.", "ok");
+          setStatus("Natural voice could not be made — your new text is " +
+            "ready in the standard voice. Press ▶ Play.", "err");
         }
         updateMeta();
+        updateVoiceNote();
         playerCard.scrollIntoView({behavior:"smooth", block:"nearest"});
+        if (autoPlay) playPart(0);
       });
     }).then(function(){
       if (id === genId) makeBtn.disabled = false;
@@ -4400,6 +4463,10 @@
   }
   saveBtn.addEventListener("click", function(){
     if (!parts.length) return;
+    if (voiceIsStale()){
+      setStatus("Text changed — generate the new text first, then save it.", "err");
+      return;
+    }
     saveBtn.disabled = true;
     saveBtn.textContent = "Saving…";
     var wait = generating && generationDone ? generationDone : Promise.resolve();
@@ -4483,12 +4550,28 @@
   var guestAudio = new Audio();
   guestAudio.preload = "auto";
   var guestKey = null, guestLoadingKey = null, guestGen = 0, guestQueue = [];
+  var guestPlayingCustomKey = null;  // lang:voice:text now playing/loading
   var guestTextEl = $("guestText"), guestStatusEl = $("guestStatus"),
       guestListenBtn = $("guestListen"), guestGrid = $("guestVoiceGrid");
 
   function guestStatus(msg, kind){
     guestStatusEl.textContent = msg || "";
     guestStatusEl.className = "status" + (kind ? " " + kind : "");
+  }
+  function guestCustomRaw(){
+    var raw = guestTextEl ? guestTextEl.value.trim() : "";
+    return raw && raw !== GUEST_SAMPLES[guestLang].trim() ? raw : "";
+  }
+  function guestCustomKeyNow(){
+    var raw = guestTextEl ? guestTextEl.value.trim() : "";
+    return guestLang + ":" + guestVoiceIndex + ":" + raw;
+  }
+  function updateGuestVoiceLabel(){
+    var lbl = $("guestVoiceLbl");
+    if (!lbl) return;
+    lbl.textContent = guestCustomRaw()
+      ? "Voice Artists — tap a voice to hear YOUR line in that voice"
+      : "Voice Artists — tap a voice to hear a preview";
   }
   function updateGuestMeta(){
     if (!guestTextEl) return;
@@ -4501,8 +4584,10 @@
       : "Free guest listens finished — log in to continue free";
     $("guestBadge").textContent =
       "Free for guests • " + GUEST_CHARS + " characters • " + GUEST_LISTENS + " listens";
-    guestListenBtn.textContent = guestKey === "custom"
-      ? "⏸ Stop"
+    var customActive = guestKey === "custom" || guestLoadingKey === "custom";
+    guestListenBtn.textContent = customActive
+      ? (guestCustomKeyNow() !== guestPlayingCustomKey
+          ? "▶ Listen to New Text" : "⏸ Stop")
       : (left > 0 ? "▶ Listen Free" : "Log In to Continue Free");
   }
   function updateGuestIcons(){
@@ -4525,6 +4610,7 @@
     if ("speechSynthesis" in window && guestKey) speechSynthesis.cancel();
     guestKey = null;
     guestLoadingKey = null;
+    guestPlayingCustomKey = null;
     if (guestGrid) updateGuestIcons();
   }
   guestAudio.addEventListener("ended", function(){
@@ -4534,6 +4620,7 @@
       return;
     }
     guestKey = null;
+    guestPlayingCustomKey = null;
     updateGuestIcons();
   });
   function playGuestSrc(src, voice, key){
@@ -4547,7 +4634,8 @@
     guestLoadingKey = null;
     var p = guestAudio.play();
     if (p && p.catch) p.catch(function(){
-      guestKey = null; guestQueue = []; updateGuestIcons();
+      guestKey = null; guestPlayingCustomKey = null;
+      guestQueue = []; updateGuestIcons();
       guestStatus("Could not play the voice. Tap again to retry.", "err");
     });
     updateGuestIcons();
@@ -4589,9 +4677,15 @@
       u.pitch = p.pitch; u.volume = 1;
       guestKey = key;
       guestLoadingKey = null;
-      u.onend = u.onerror = function(){
+      u.onend = function(){
         if (gen !== guestGen) return;
-        guestKey = null; updateGuestIcons();
+        guestKey = null; guestPlayingCustomKey = null; updateGuestIcons();
+      };
+      u.onerror = function(ev){
+        if (gen !== guestGen) return;
+        guestKey = null; guestPlayingCustomKey = null; updateGuestIcons();
+        if (!ev || (ev.error !== "canceled" && ev.error !== "interrupted"))
+          guestStatus("Could not play your line. Check your internet and tap Listen Free again.", "err");
       };
       if (onStart) onStart();
       updateGuestIcons();
@@ -4682,8 +4776,55 @@
     });
     updateGuestIcons();
   }
+  // Speak the visitor's OWN line (always freshly synthesized from the
+  // current textarea — never the cached artist sample). Returns false
+  // when it could not start (empty / too long / free listens finished).
+  function startGuestCustom(){
+    var raw = guestTextEl.value.trim();
+    if (!raw){ guestStatus("Type a short line first, then press Listen Free.", "err"); guestTextEl.focus(); return false; }
+    if (raw.length > GUEST_CHARS){
+      guestStatus("Without login you can listen to " + GUEST_CHARS +
+        " characters at a time. Shorten the line, or log in free for longer text.", "err");
+      return false;
+    }
+    if (guestUsed >= GUEST_LISTENS){
+      guestStatus("Free guest listens finished — log in free to keep listening.", "err");
+      startFlow("generator");
+      return false;
+    }
+    stopGuest();
+    var voice = VOICES[guestLang][guestVoiceIndex];
+    guestPlayingCustomKey = guestCustomKeyNow();
+    guestStatus("Making your voice, please wait…");
+    var counted = false;
+    guestSpeak(raw, voice, guestLang, "custom", function(){
+      if (counted) return;
+      counted = true;
+      guestUsed++;
+      updateGuestMeta();
+      guestStatus("Playing your line in " + voice.name +
+        " voice ✅ Log in for longer text and MP3 saving.", "ok");
+    });
+    updateGuestMeta();
+    return true;
+  }
   function guestPreview(index){
     var key = "preview:" + index;
+    // Own line typed? Tapping an artist speaks THAT line in the tapped
+    // voice — the old sample introduction must not play instead.
+    if (guestCustomRaw()){
+      var ck = guestLang + ":" + index + ":" + guestTextEl.value.trim();
+      if ((guestKey === "custom" || guestLoadingKey === "custom") &&
+          guestPlayingCustomKey === ck){
+        stopGuest();
+        guestStatus("Stopped. Tap a voice or Listen Free to hear your line.");
+        return;
+      }
+      guestVoiceIndex = index;
+      renderGuestVoices();
+      startGuestCustom();
+      return;
+    }
     if (guestLoadingKey === key || guestKey === key){ stopGuest(); return; }
     guestVoiceIndex = index;
     renderGuestVoices();
@@ -4704,33 +4845,33 @@
     guestTextEl.lang = l;
     renderGuestVoices();
     updateGuestMeta();
+    updateGuestVoiceLabel();
     scheduleSamplePreload(l);
   }
   $("guestLangEn").addEventListener("click", function(){ setGuestLang("en"); });
   $("guestLangBn").addEventListener("click", function(){ setGuestLang("bn"); });
   $("guestLangHi").addEventListener("click", function(){ setGuestLang("hi"); });
-  guestTextEl.addEventListener("input", updateGuestMeta);
+  guestTextEl.addEventListener("input", function(){
+    updateGuestMeta();
+    updateGuestVoiceLabel();
+    if ((guestKey === "custom" || guestLoadingKey === "custom") &&
+        guestCustomKeyNow() !== guestPlayingCustomKey)
+      guestStatus("Text changed — press ▶ Listen to New Text to hear the new line.");
+  });
   guestListenBtn.addEventListener("click", function(){
-    if (guestKey === "custom" || guestLoadingKey === "custom"){ stopGuest(); return; }
-    if (guestUsed >= GUEST_LISTENS){ startFlow("generator"); return; }
     var raw = guestTextEl.value.trim();
-    if (!raw){ guestStatus("Type a short line first, then press Listen Free.", "err"); guestTextEl.focus(); return; }
-    if (raw.length > GUEST_CHARS){
-      guestStatus("Without login you can listen to " + GUEST_CHARS +
-        " characters at a time. Shorten the line, or log in free for longer text.", "err");
-      return;
+    if (guestKey === "custom" || guestLoadingKey === "custom"){
+      // Same line still playing/loading -> Stop. But if the text was
+      // edited, this tap must generate and play the NEW line at once,
+      // not just stop and leave the old recording as the last heard.
+      if (raw && guestCustomKeyNow() === guestPlayingCustomKey){
+        stopGuest();
+        guestStatus("Stopped. Press Listen Free to hear it again.");
+        return;
+      }
+      if (!raw){ stopGuest(); return; }
     }
-    stopGuest();
-    var voice = VOICES[guestLang][guestVoiceIndex];
-    guestStatus("Making your voice, please wait…");
-    var counted = false;
-    guestSpeak(raw, voice, guestLang, "custom", function(){
-      if (counted) return;
-      counted = true;
-      guestUsed++;
-      updateGuestMeta();
-      guestStatus("Playing free ✅ Log in for longer text and MP3 saving.", "ok");
-    });
+    startGuestCustom();
   });
   $("guestTryBtn").addEventListener("click", function(){
     $("guestTry").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -4738,6 +4879,7 @@
   $("guestLoginBtn").addEventListener("click", function(){ startFlow("generator"); });
   renderGuestVoices();
   updateGuestMeta();
+  updateGuestVoiceLabel();
   scheduleSamplePreload(guestLang);
   // Coming back from PayPal checkout
   var ppResult = new URLSearchParams(window.location.search).get("paypal");
