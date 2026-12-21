@@ -5,11 +5,13 @@ Browser (Chrome/Edge/Firefox/Safari) -> this server -> voice service -> MP3 back
 Because the voice request now leaves from the SERVER, not the browser,
 Chrome users also get the real natural male/female Bangla/Hindi voices.
 
-Two voice modes (auto-selected):
-  1) AZURE mode (official, sellable): set AZURE_SPEECH_KEY + AZURE_SPEECH_REGION.
-     Same voice names, official Microsoft Azure AI Speech API.
-     Free F0 tier: 0.5 million neural characters/month.
-  2) TEST mode (default, no key): edge-tts library -> Edge Read Aloud endpoint.
+Voice modes (auto-selected):
+  1) SARVAM mode (official, sellable): set SARVAM_API_KEY. Sarvam Bulbul
+     English/Bangla/Hindi voices, paid from Sarvam credits. The owner can
+     switch it OFF in Owner Dashboard; OFF uses test voice and spends no
+     Sarvam credit. The switch is saved in the app_settings table.
+  2) AZURE mode (official, sellable): AZURE_SPEECH_KEY + AZURE_SPEECH_REGION.
+  3) TEST mode (default, no official key / Sarvam switched off): edge-tts.
      Unofficial, no SLA, commercial rights NOT clearly granted.
      Use for testing/personal use only. Do NOT sell "unlimited" on this mode.
 """
@@ -36,7 +38,9 @@ PORT = int(os.environ.get("PORT", "8000"))
 # Bump together with <meta name="app-build"> in public/index.html on every
 # page change: a browser holding an old cached page sees the mismatch via
 # /api/health and reloads itself once onto the new page.
-BUILD_ID = "2026-12-21-free-20000-day3"
+BUILD_ID = "2026-12-21-sarvam-switch1"
+SARVAM_API_KEY = os.environ.get("SARVAM_API_KEY", "").strip()
+SARVAM_MODEL = os.environ.get("SARVAM_MODEL", "bulbul:v3").strip() or "bulbul:v3"
 AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "").strip()
 AZURE_REGION = os.environ.get("AZURE_SPEECH_REGION", "").strip()
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
@@ -288,6 +292,93 @@ async def _db_list_users():
             "GET", "app_users",
             params={"select": base,
                     "order": "created_at.desc", "limit": "500"})
+
+
+# --- Owner voice-provider switch (Sarvam Official Voice On/Off) ---
+# Saved in app_settings so it survives restarts/deploys. Default ON when a
+# Sarvam key exists; the owner turns it OFF to stop spending credit, and
+# generation then falls back to the test voice. Cached briefly so every
+# synthesis does not need a database round-trip.
+_sarvam_setting = {"enabled": None, "checked_at": 0.0, "generation": 0}
+
+
+async def _sarvam_enabled() -> bool:
+    if not SARVAM_API_KEY:
+        return False
+    now = time.time()
+    if _sarvam_setting["enabled"] is not None and \
+            now - _sarvam_setting["checked_at"] < 15:
+        return bool(_sarvam_setting["enabled"])
+    enabled = os.environ.get("SARVAM_ENABLED", "1") != "0"
+    if _db_configured():
+        try:
+            rows = await _db_request(
+                "GET", "app_settings",
+                params={"select": "value", "key": "eq.sarvam_enabled",
+                        "limit": "1"})
+            if rows:
+                enabled = str(rows[0].get("value")).lower() in (
+                    "true", "1", "on", "yes")
+        except DatabaseError:
+            pass  # table not migrated yet: env/default decides
+    _sarvam_setting.update(enabled=enabled, checked_at=now)
+    return enabled
+
+
+async def _set_sarvam_enabled(enabled: bool) -> None:
+    if _db_configured():
+        # Upsert: PostgREST merge-duplicates on the primary key.
+        url = f"{SUPABASE_URL}/rest/v1/app_settings"
+        headers = dict(_supabase_headers(),
+                       Prefer="resolution=merge-duplicates,return=representation")
+        try:
+            async with ClientSession(timeout=ClientTimeout(total=15)) as session:
+                async with session.post(
+                        url, json={"key": "sarvam_enabled",
+                                   "value": "true" if enabled else "false",
+                                   "updated_at": _now_iso()},
+                        headers=headers) as r:
+                    if r.status not in (200, 201, 204):
+                        raise DatabaseError(f"Supabase HTTP {r.status}")
+        except DatabaseError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            raise DatabaseError("Supabase request failed") from e
+    _sarvam_setting.update(enabled=enabled, checked_at=time.time())
+    _sarvam_setting["generation"] += 1
+    _sample_cache.clear()  # samples must match the newly selected voice
+
+
+async def _voice_settings_public() -> dict:
+    return {
+        "sarvamConfigured": bool(SARVAM_API_KEY),
+        "sarvamEnabled": await _sarvam_enabled(),
+        "sarvamModel": SARVAM_MODEL if SARVAM_API_KEY else None,
+        "azureConfigured": bool(AZURE_KEY and AZURE_REGION),
+    }
+
+
+async def handle_owner_voice_settings(request: web.Request) -> web.Response:
+    """Owner-only Sarvam Official Voice On/Off switch."""
+    email = _session_email(request)
+    if not email or email not in OWNER_EMAILS:
+        return web.json_response(
+            {"error": "Log in with the owner email to manage voice settings."},
+            status=403)
+    if request.method == "POST":
+        data = await _json_body(request)
+        if data is None or not isinstance(data.get("sarvamEnabled"), bool):
+            return web.json_response(
+                {"error": "sarvamEnabled true/false required"}, status=400)
+        try:
+            await _set_sarvam_enabled(data["sarvamEnabled"])
+        except DatabaseError:
+            return web.json_response(
+                {"error": "Could not save the voice setting. "
+                          "Run the app_settings migration, then try again."},
+                status=502)
+    return web.json_response(
+        {"ok": True, "voiceSettings": await _voice_settings_public()})
 
 
 async def _db_insert_payment(payload: dict):
@@ -914,7 +1005,8 @@ async def handle_owner_users(request: web.Request) -> web.Response:
     }
     return web.json_response({
         "ok": True, "users": users, "recentUsers": users[:10],
-        "count": len(users), "summary": summary})
+        "count": len(users), "summary": summary,
+        "voiceSettings": await _voice_settings_public()})
 
 
 async def handle_owner_update_user(request: web.Request) -> web.Response:
@@ -1223,6 +1315,89 @@ def check_quota(ip: str, chars: int) -> bool:
     return True
 
 
+# UI artist -> Sarvam Bulbul v3 speaker (all 15 distinct, gender-matched).
+# Bulbul v3 speakers are shared across languages; language_code selects
+# English (en-IN), Bangla (bn-IN) or Hindi (hi-IN) pronunciation.
+SARVAM_SPEAKERS = {
+    "Neerja": "ishita", "Aria": "shreya", "Prabhat": "ratan",
+    "Guy": "aditya", "Sonia": "ritu",
+    "Tanisha": "roopa", "Nabanita": "suhani", "Bashkar": "rehan",
+    "Pradeep": "kabir", "Mou": "rupali",
+    "Swara": "priya", "Anjali": "kavya", "Madhur": "shubh",
+    "Arjun": "ashutosh", "Kavita": "kavitha",
+}
+VOICE_LANG = {
+    **{v: "en-IN" for v in ("Neerja", "Aria", "Prabhat", "Guy", "Sonia")},
+    **{v: "bn-IN" for v in ("Tanisha", "Nabanita", "Bashkar", "Pradeep", "Mou")},
+    **{v: "hi-IN" for v in ("Swara", "Anjali", "Madhur", "Arjun", "Kavita")},
+}
+
+
+class SarvamError(RuntimeError):
+    def __init__(self, status: int):
+        self.status = status
+        if status == 402:
+            msg = ("Official voice credit has finished. "
+                   "Please try again later.")
+        elif status in (401, 403):
+            msg = "Official voice is not available right now."
+        elif status == 429:
+            msg = "Official voice is busy. Please try again in a moment."
+        else:
+            msg = "Official voice could not be made. Please try again."
+        super().__init__(msg)
+
+
+async def synth_sarvam(text: str, voice_name: str, rate: str, pitch: str,
+                       volume: str = "+0%") -> bytes:
+    """Sarvam Bulbul official TTS -> MP3 bytes.
+
+    REST stream endpoint (raw MP3, no base64). Text is chunked under the
+    2,500-character request limit at sentence/clause boundaries and the
+    MP3 parts joined in order. Speed/pitch/volume and Auto Emotion reach
+    Sarvam as pace (0.5-2.0), pitch (-0.5..0.5) and loudness (0.1-2.5).
+    No silent fallback: if credit/key fails while Sarvam is ON, the user
+    gets a clear error instead of unofficial test voice sold as official.
+    The owner can switch Sarvam OFF in Owner Dashboard to use test voice.
+    """
+    pace = _clamp(1 + _parse_pct(rate, 0) / 100, 0.5, 2.0)
+    pitch_value = _clamp(_parse_hz(pitch, 0) / 100, -0.5, 0.5)
+    loudness = _clamp(1 + _parse_pct(volume, 0) / 100, 0.1, 2.5)
+    chunks = _split_long_segment(text, limit=2400) or [text]
+    headers = {
+        "api-subscription-key": SARVAM_API_KEY,
+        "Content-Type": "application/json",
+        "Accept": "audio/mpeg",
+    }
+    audio = bytearray()
+    timeout = ClientTimeout(total=90)
+    async with ClientSession(timeout=timeout) as session:
+        for chunk in chunks:
+            payload = {
+                "text": chunk,
+                "language_code": VOICE_LANG[voice_name],
+                "model": SARVAM_MODEL,
+                "speaker": SARVAM_SPEAKERS[voice_name],
+                "pace": round(pace, 3),
+                "pitch": round(pitch_value, 3),
+                "loudness": round(loudness, 3),
+                "speech_sample_rate": 24000,
+                "output_audio_codec": "mp3",
+                "enable_preprocessing": True,
+            }
+            async with session.post(
+                    "https://api.sarvam.ai/text-to-speech/stream",
+                    json=payload, headers=headers) as r:
+                body = await r.read()
+                if r.status != 200:
+                    log.warning("Sarvam TTS failed status=%s", r.status)
+                    raise SarvamError(r.status)
+                if not body:
+                    raise SarvamError(502)
+                audio.extend(body)
+    return bytes(audio)
+
+
 async def synth_azure(text: str, voice_id: str, rate: str, pitch: str,
                       volume: str = "+0%") -> bytes:
     lang = "-".join(voice_id.split("-")[:2])
@@ -1269,6 +1444,9 @@ async def synthesize(text: str, voice_name: str, rate: str, pitch: str,
                      volume: str = "+0%"):
     """One synthesis through the configured voice service -> (audio, mode)."""
     voice_id = VOICES[voice_name]
+    if await _sarvam_enabled():
+        return await synth_sarvam(text, voice_name, rate, pitch, volume), \
+            "sarvam-official"
     if AZURE_KEY and AZURE_REGION:
         return await synth_azure(text, voice_id, rate, pitch, volume), "azure-official"
     return await synth_edge_test(text, voice_id, rate, pitch, volume), "edge-test-unofficial"
@@ -1648,7 +1826,8 @@ def _sample_key(lang: str, voice_name: str):
         pitch = f"{base + hz:+d}Hz"
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
     rate = SAMPLE_RATE_BN if lang == "bn" else SAMPLE_RATE
-    return (lang, voice_name, digest, rate, pitch)
+    return (lang, voice_name, digest, rate, pitch,
+            _sarvam_setting["generation"])
 
 
 async def _make_sample(lang: str, voice_name: str):
@@ -1678,6 +1857,11 @@ async def get_sample(lang: str, voice_name: str):
 
 
 async def _warm_samples():
+    if await _sarvam_enabled():
+        # Do not spend Sarvam credit warming 15 samples on every restart;
+        # each sample is made once on first tap, then cached.
+        log.info("sample warm-up skipped: Sarvam official voice is on")
+        return
     # Gentle background warm-up: 2 at a time, English first. Failures are
     # retried naturally on the first real tap; never block startup/health.
     sem = asyncio.Semaphore(2)
@@ -1907,7 +2091,11 @@ async def handle_health(request: web.Request) -> web.Response:
         {
             "ok": True,
             "build": BUILD_ID,
-            "mode": "azure-official" if (AZURE_KEY and AZURE_REGION) else "edge-test-unofficial",
+            "mode": ("sarvam-official" if await _sarvam_enabled()
+                     else "azure-official" if (AZURE_KEY and AZURE_REGION)
+                     else "edge-test-unofficial"),
+            "sarvamConfigured": bool(SARVAM_API_KEY),
+            "sarvamEnabled": await _sarvam_enabled(),
             "voices": list(VOICES.keys()),
             "samplesCached": len(_sample_cache),
             "otpEmailConfigured": _otp_configured(),
@@ -2147,6 +2335,10 @@ def create_app() -> web.Application:
     app.router.add_get("/sitemap.xml", handle_sitemap)
     app.router.add_get("/api/health", handle_health)
     app.router.add_post("/api/tts", handle_tts)
+    app.router.add_get("/api/owner/voice-settings",
+                       handle_owner_voice_settings)
+    app.router.add_post("/api/owner/voice-settings",
+                        handle_owner_voice_settings)
     app.router.add_get("/api/sample", handle_sample)
     app.router.add_get("/api/geo", handle_geo)
     app.on_startup.append(_start_sample_warmup)

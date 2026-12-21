@@ -54,6 +54,14 @@ set chars_limit = 20000,
 where plan = 'free'
   and (chars_limit is null or chars_limit <> 20000);
 
+create table if not exists app_settings (
+  key text primary key,                  -- e.g. sarvam_enabled
+  value text not null,                   -- 'true' / 'false' for switches
+  updated_at timestamptz not null default now()
+);
+-- Owner Dashboard Sarvam Official Voice On/Off switch lives here, so it
+-- survives restarts and deploys. Default (no row) = ON when key is set.
+
 create table if not exists auth_otps (
   id uuid primary key default gen_random_uuid(),
   email text not null,
@@ -101,17 +109,18 @@ create table if not exists creations (
 -- Lock the tables down: no browser/anon access at all. The server's
 -- service-role key bypasses RLS; anon/authenticated keys get nothing.
 alter table app_users enable row level security;
+alter table app_settings enable row level security;
 alter table auth_otps enable row level security;
 alter table payments enable row level security;
 alter table creations enable row level security;
 
-revoke all on app_users, auth_otps, payments, creations from anon;
-revoke all on app_users, auth_otps, payments, creations from authenticated;
+revoke all on app_users, app_settings, auth_otps, payments, creations from anon;
+revoke all on app_users, app_settings, auth_otps, payments, creations from authenticated;
 
 -- RLS bypass is not a table grant. New Supabase projects may not grant
 -- these SQL-created tables to service_role automatically, and PostgREST
 -- then rejects even the sb_secret_/service-role server key. Grant only
 -- the server role; anon/authenticated above stay locked out.
 grant usage on schema public to service_role;
-grant all on app_users, auth_otps, payments, creations to service_role;
+grant all on app_users, app_settings, auth_otps, payments, creations to service_role;
 grant usage, select on all sequences in schema public to service_role;

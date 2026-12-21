@@ -8,6 +8,8 @@ services:
     envVars:
       - key: GUEST_DAILY_CHARS
         value: "20000"
+      - key: SARVAM_API_KEY
+        sync: false
       - key: AZURE_SPEECH_KEY
         sync: false
       - key: AZURE_SPEECH_REGION
