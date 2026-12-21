@@ -11,7 +11,29 @@
       ? "dark" : "light");
 </script>
 <link rel="icon" href="data:,">
-<title>AI Voice — English / Bangla / Hindi Text to Voice</title>
+<title>Free AI Voice Generator – English, Bangla &amp; Hindi | AI Voice</title>
+<meta name="description" content="Use our free AI voice generator to turn English, Bangla and Hindi text into natural male and female voices. Listen free, then save your audio as MP3.">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#7c3aed">
+<link rel="canonical" href="https://text-to-voice-78om.onrender.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI Voice">
+<meta property="og:title" content="Free AI Voice Generator – English, Bangla &amp; Hindi | AI Voice">
+<meta property="og:description" content="Turn English, Bangla and Hindi text into natural male and female voices. Listen free, then save your audio as MP3.">
+<meta property="og:url" content="https://text-to-voice-78om.onrender.com/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Free AI Voice Generator – English, Bangla &amp; Hindi | AI Voice">
+<meta name="twitter:description" content="Turn English, Bangla and Hindi text into natural male and female voices. Listen free, then save your audio as MP3.">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"AI Voice",
+"url":"https://text-to-voice-78om.onrender.com/",
+"description":"Turn English, Bangla and Hindi text into natural male and female voices. Listen free, then save your audio as MP3.",
+"applicationCategory":"MultimediaApplication","operatingSystem":"Any (web browser)",
+"inLanguage":["en","bn","hi"],
+"offers":[{"@type":"Offer","name":"Free Plan","price":"0","priceCurrency":"USD"},
+{"@type":"Offer","name":"50,000 Characters Plan","price":"10","priceCurrency":"USD"},
+{"@type":"Offer","name":"Unlimited Plan","price":"20","priceCurrency":"USD"}]}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -196,7 +218,7 @@
     border-radius:999px;background:var(--black);color:var(--bg);font-size:18px;font-weight:700;
     text-decoration:none;margin:4px 0 18px}
   .upi-btn.disabled{opacity:.45;pointer-events:none}
-  .upi-id-note{display:none!important}
+  .upi-id-note{font-size:14px;color:var(--muted);margin:2px auto 8px;word-break:break-all}
   .price-card .qr-box{width:190px;height:190px}
   .paypal-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;
     padding:12px 34px;border:0;border-radius:999px;cursor:pointer;
@@ -547,8 +569,8 @@
   <section id="homeView">
     <div class="home-hero">
       <div>
-        <span class="pill">✦ Free AI Voice Generator</span>
-        <h1>Convert Text to Realistic AI Voice</h1>
+        <span class="pill">✦ Listen free — no login needed</span>
+        <h1>Free AI Voice Generator</h1>
         <p>Turn English, Bangla and Hindi text into natural, human-like voice — male and female
            voices, with emotion and correct pronunciation. Listen free without logging in,
            start free with an account, or go unlimited for text as long as you like.</p>
@@ -757,7 +779,7 @@
       <form id="authForm">
         <div class="field" id="nameField" hidden>
           <label for="authName">Your name</label>
-          <input type="text" id="authName" autocomplete="name" placeholder="e.g. Your name">
+          <input type="text" id="authName" autocomplete="name" placeholder="e.g. Your Name">
         </div>
         <div class="field">
           <label for="authEmail">Email</label>
@@ -1104,7 +1126,7 @@
     </div>
   </section>
 </main>
-<footer>AI Voice — natural English, Bangla &amp; Hindi voice generator. Works in all browsers: Chrome, Edge, Firefox and Safari.</footer>
+<footer>AI Voice — natural English, Bangla &amp; Hindi voices. Works in all browsers: Chrome, Edge, Firefox and Safari. <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -1365,7 +1387,7 @@
       var upiUrl = "upi://pay?pa=" + encodeURIComponent(UPI_ID) +
         "&pn=" + encodeURIComponent(UPI_NAME) +
         "&am=" + inr + "&cu=INR&tn=" + encodeURIComponent(planItemName(plan));
-      if (upiNote) upiNote.textContent = "Google Pay / UPI ID: " + UPI_ID + " (" + UPI_NAME + ")";
+      if (upiNote) { upiNote.textContent = ""; upiNote.hidden = true; } // QR only: no name/UPI ID shown
       upiBtn.href = upiUrl;
       upiBtn.textContent = "Pay with UPI App (₹" + inr.toLocaleString("en-IN") + ")";
       upiBtn.classList.remove("disabled");
@@ -1374,7 +1396,7 @@
         new QRCode(qrBox, { text: upiUrl, width: 170, height: 170,
                             correctLevel: QRCode.CorrectLevel.M });
       } else {
-        qrBox.textContent = "UPI ID: " + UPI_ID;
+        qrBox.textContent = "Scanner could not load — please refresh the page.";
       }
     });
   }
