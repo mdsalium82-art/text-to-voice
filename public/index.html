@@ -336,6 +336,9 @@
     color:var(--ink);cursor:pointer;border-radius:999px;min-height:48px}
   .auth-tabs button[aria-pressed="true"]{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff}
   .field{margin-bottom:14px}
+  .name-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .name-row .field{min-width:0}
+  @media (max-width:360px){.name-row{grid-template-columns:1fr}}
   .field label{display:block;font-size:15.5px;font-weight:600;color:var(--muted);margin-bottom:7px}
   .field input{width:100%;font:inherit;font-size:17px;padding:13px 16px;border:1.5px solid var(--line);
     border-radius:14px;background:var(--card);color:var(--ink);min-height:52px}
@@ -810,7 +813,7 @@
          Needed” on this page, tap any voice to hear it, or type a short line and press
          “Listen Free”. Log in for longer text, emotion styles and MP3 saving.</p>
       <p><strong>How do I generate a voice?</strong> Sign in with Google, or sign up with
-         your email, verify the 6-digit code and set a password, then in the dashboard enter your text, pick a voice and
+         your name, email and password, verify the 6-digit code we email you, then in the dashboard enter your text, pick a voice and
          press “Generate Voice”. Listen first, and save the MP3 if you like it.
          Light Mode and Dark Mode are in Settings inside the dashboard.</p>
       <p><strong>Which browsers does it work in?</strong> All of them — Chrome, Edge, Firefox
@@ -840,6 +843,16 @@
         <button type="button" id="tabSignup" aria-pressed="false">Sign Up</button>
       </div>
       <form id="authForm">
+        <div class="name-row" id="nameRow" hidden>
+          <div class="field">
+            <label for="firstName">First Name</label>
+            <input type="text" id="firstName" autocomplete="given-name" maxlength="40" placeholder="First name">
+          </div>
+          <div class="field">
+            <label for="lastName">Last Name</label>
+            <input type="text" id="lastName" autocomplete="family-name" maxlength="40" placeholder="Last name">
+          </div>
+        </div>
         <div class="field">
           <label for="authEmail">Email</label>
           <input type="email" id="authEmail" autocomplete="email" required placeholder="you@example.com">
@@ -849,6 +862,16 @@
           <div class="pass-wrap">
             <input type="password" id="authPass" autocomplete="current-password" required minlength="8" placeholder="••••••••">
             <button type="button" class="pass-eye" id="togglePass" aria-label="Show password" aria-pressed="false" title="Show password">
+              <svg class="eye-on" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-off" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.6A10.8 10.8 0 0 1 12 4.5c6.5 0 10 7.5 10 7.5a17.6 17.6 0 0 1-3.3 3.9M6.6 6.9A16.9 16.9 0 0 0 2 12s3.5 7.5 10 7.5c1.2 0 2.3-.3 3.3-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field" id="confirmField" hidden>
+          <label for="authPass2">Confirm Password</label>
+          <div class="pass-wrap">
+            <input type="password" id="authPass2" autocomplete="new-password" minlength="8" placeholder="Type the password again">
+            <button type="button" class="pass-eye" id="togglePass2" aria-label="Show confirm password" aria-pressed="false" title="Show confirm password">
               <svg class="eye-on" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
               <svg class="eye-off" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.6A10.8 10.8 0 0 1 12 4.5c6.5 0 10 7.5 10 7.5a17.6 17.6 0 0 1-3.3 3.9M6.6 6.9A16.9 16.9 0 0 0 2 12s3.5 7.5 10 7.5c1.2 0 2.3-.3 3.3-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>
             </button>
@@ -1598,16 +1621,27 @@
     authMode = mode;
     $("tabLogin").setAttribute("aria-pressed", mode === "login" ? "true" : "false");
     $("tabSignup").setAttribute("aria-pressed", mode === "signup" ? "true" : "false");
-    // Signup asks ONLY for email + OTP. Password is set after OTP verify.
-    $("passwordField").hidden = mode === "signup";
-    $("authPass").required = mode !== "signup";
-    $("forgotPass").hidden = mode === "signup";
-    $("authTitle").textContent = mode === "signup" ? "Create Free Account" : "Welcome Back";
-    $("authSub").textContent = mode === "signup"
-      ? "Enter your email. We will send a 6-digit code, then you set your password."
+    // Sign Up: First Name, Last Name, Email, Password, Confirm Password.
+    // The password stays in this page's memory only; it is sent to the
+    // server after the email OTP code is verified, never before.
+    var signup = mode === "signup";
+    $("nameRow").hidden = !signup;
+    $("confirmField").hidden = !signup;
+    $("firstName").required = signup;
+    $("lastName").required = signup;
+    $("authPass").required = true;
+    $("authPass2").required = signup;
+    $("forgotPass").hidden = signup;
+    $("authTitle").textContent = signup ? "Create Free Account" : "Welcome Back";
+    $("authSub").textContent = signup
+      ? "Fill in your details. We will send a 6-digit code to your email to verify your account."
       : "Log in with your email and password to open your dashboard.";
-    $("authSubmit").textContent = mode === "signup" ? "Send Email Code" : "Log In";
-    $("authPass").setAttribute("autocomplete", "current-password");
+    $("authSubmit").textContent = signup ? "Send Email Code" : "Log In";
+    $("authPass").setAttribute("autocomplete",
+      signup ? "new-password" : "current-password");
+    if (signup) $("authPass").setAttribute("minlength", "8");
+    else $("authPass").removeAttribute("minlength");
+    $("authPass").placeholder = signup ? "At least 8 characters" : "••••••••";
     setAuthStatus("");
     resetPassVisibility();
   }
@@ -1666,7 +1700,32 @@
   $("authForm").addEventListener("submit", function(ev){
     ev.preventDefault();
     var email = $("authEmail").value.trim().toLowerCase();
-    if (authMode === "signup"){ startOtp(email, "signup"); return; }
+    if (authMode === "signup"){
+      var first = $("firstName").value.trim(), last = $("lastName").value.trim();
+      var pass = $("authPass").value, pass2 = $("authPass2").value;
+      if (!first){
+        setAuthStatus("Please enter your first name.", "err");
+        $("firstName").focus(); return;
+      }
+      if (!last){
+        setAuthStatus("Please enter your last name.", "err");
+        $("lastName").focus(); return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+        setAuthStatus("Please enter a valid email address.", "err");
+        $("authEmail").focus(); return;
+      }
+      if (pass.length < 8 || pass.length > 128){
+        setAuthStatus("Password must be at least 8 characters.", "err");
+        $("authPass").focus(); return;
+      }
+      if (pass !== pass2){
+        setAuthStatus("Passwords do not match. Please type the same password in both boxes.", "err");
+        $("authPass2").focus(); return;
+      }
+      startOtp(email, "signup", { name: first + " " + last, password: pass });
+      return;
+    }
     var btn = $("authSubmit");
     btn.disabled = true;
     setAuthStatus("Logging in…", "");
@@ -1991,8 +2050,13 @@
         $("otpResend").textContent = "Resend code";
       });
   }
-  function startOtp(email, purpose){
-    pendingAuth = { email: email, purpose: purpose || "signup" };
+  function startOtp(email, purpose, signup){
+    pendingAuth = { email: email, purpose: purpose || "signup",
+                    signup: signup || null, setupToken: "" };
+    // Password now lives only in pendingAuth memory until OTP verify.
+    $("authPass").value = "";
+    $("authPass2").value = "";
+    resetPassVisibility();
     passwordSetup = null;
     $("setPasswordPanel").hidden = true;
     $("authForm").hidden = true;
@@ -2004,7 +2068,10 @@
     $("authTitle").textContent = "Verify Your Email";
     $("authSub").textContent = pendingAuth.purpose === "reset"
       ? "Enter the 6-digit code for " + email + ", then set a new password."
-      : "Enter the 6-digit code for " + email + ", then set your password.";
+      : "Enter the 6-digit code for " + email + " to create your account.";
+    $("otpVerify").textContent = "Verify Code";
+    $("otpBack").textContent = pendingAuth.purpose === "reset"
+      ? "← Change email" : "← Back to details";
     setOtpStatus("");
     sendOtp();
     otpInputs[0].focus();
@@ -2017,6 +2084,9 @@
     $("setPasswordPanel").hidden = true;
     $("newPass").value = "";
     $("newPass2").value = "";
+    $("authPass").value = "";
+    $("authPass2").value = "";
+    resetPassVisibility();
     $("authForm").hidden = false;
     $("authTabs").hidden = false;
     $("googleAuth").hidden = false;
@@ -2125,9 +2195,50 @@
         setSetPasswordStatus("Could not reach the server. Check your internet and try again.", "err");
       });
   });
+  function createAccountAfterOtp(auth){
+    // OTP already verified: now (and only now) send name + password.
+    $("otpVerify").disabled = true;
+    setOtpStatus("Email verified. Creating your account…", "");
+    fetch("/api/auth/password/set", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({
+        setupToken: auth.setupToken,
+        name: auth.signup.name,
+        password: auth.signup.password
+      })})
+      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+      .then(function(res){
+        $("otpVerify").disabled = false;
+        if (!res.ok || !res.d || !res.d.email){
+          if (res.d && res.d.code === "account_exists"){
+            var existingEmail = auth.email;
+            resetOtpPanel();
+            setAuthMode("login");
+            $("authEmail").value = existingEmail;
+            setAuthStatus(res.d.error, "err");
+            $("authPass").focus();
+            return;
+          }
+          // Setup token is still valid: let them retry without a new code.
+          $("otpVerify").textContent = "Create Account";
+          setOtpStatus(((res.d && res.d.error) ||
+            "Could not create the account.") + " Tap Create Account to try again.", "err");
+          return;
+        }
+        finishAuthResponse(res.d);
+      })
+      .catch(function(){
+        $("otpVerify").disabled = false;
+        $("otpVerify").textContent = "Create Account";
+        setOtpStatus("Could not reach the server. Check your internet and tap Create Account to try again.", "err");
+      });
+  }
   $("otpPanel").addEventListener("submit", function(ev){
     ev.preventDefault();
     if (!pendingAuth) return;
+    if (pendingAuth.setupToken && pendingAuth.signup){
+      createAccountAfterOtp(pendingAuth);
+      return;
+    }
     var entered = otpInputs.map(function(input){ return input.value; }).join("");
     if (entered.length < 6){
       setOtpStatus("Please enter all 6 digits of the code.", "err");
@@ -2145,6 +2256,14 @@
           clearOtpBoxes();
           otpInputs[0].focus();
           setOtpStatus((res.d && res.d.error) || "Wrong code. Please try again.", "err");
+          return;
+        }
+        if (auth.purpose === "signup" && auth.signup){
+          // No separate Set Password page: account is created right away
+          // with the name and password from the Sign Up form.
+          auth.setupToken = res.d.setupToken || "";
+          pendingAuth = auth;
+          createAccountAfterOtp(auth);
           return;
         }
         showSetPassword({
@@ -3885,24 +4004,35 @@
     });
   });
 
-  // ===== Password show / hide (eye icon) =====
+  // ===== Password show / hide (eye icons: Password + Confirm Password) =====
+  var PASS_EYES = [
+    { input: "authPass", btn: "togglePass", label: "password" },
+    { input: "authPass2", btn: "togglePass2", label: "confirm password" }
+  ];
   function resetPassVisibility(){
-    var input = $("authPass"), btn = $("togglePass");
-    if (!input || !btn) return;
-    input.type = "password";
-    btn.setAttribute("aria-pressed", "false");
-    btn.setAttribute("aria-label", "Show password");
-    btn.title = "Show password";
+    if (typeof PASS_EYES === "undefined") return;
+    PASS_EYES.forEach(function(pair){
+      var input = $(pair.input), btn = $(pair.btn);
+      if (!input || !btn) return;
+      input.type = "password";
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute("aria-label", "Show " + pair.label);
+      btn.title = "Show " + pair.label;
+    });
   }
-  $("togglePass").addEventListener("click", function(){
-    var input = $("authPass"), btn = $("togglePass");
-    var show = input.type === "password";
-    input.type = show ? "text" : "password";
-    btn.setAttribute("aria-pressed", show ? "true" : "false");
-    btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
-    btn.title = show ? "Hide password" : "Show password";
-    input.focus();
-    try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+  PASS_EYES.forEach(function(pair){
+    var btn = $(pair.btn);
+    if (!btn) return;
+    btn.addEventListener("click", function(){
+      var input = $(pair.input);
+      var show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.setAttribute("aria-pressed", show ? "true" : "false");
+      btn.setAttribute("aria-label", (show ? "Hide " : "Show ") + pair.label);
+      btn.title = (show ? "Hide " : "Show ") + pair.label;
+      input.focus();
+      try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+    });
   });
 
   // ===== Guest free try: listen without logging in =====
