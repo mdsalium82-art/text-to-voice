@@ -64,26 +64,28 @@
         box-shadow:var(--shadow);padding:22px}
   label.lbl{display:block;font-size:16px;font-weight:600;color:var(--muted);margin:0 0 10px}
   .seg{display:inline-flex;gap:4px;border:1px solid var(--line);border-radius:999px;
-       padding:4px;margin-bottom:22px;background:var(--card)}
+       padding:4px;margin-bottom:16px;background:var(--card)}
   .seg button{
     border:0;background:transparent;color:var(--ink);cursor:pointer;
     font:inherit;font-size:18px;font-weight:600;border-radius:999px;
     min-height:48px;padding:8px 30px;
   }
   .seg button[aria-pressed="true"]{background:var(--black);color:var(--bg)}
-  .voice-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+  .voice-artists{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+  .voice-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:8px}
   .voice-card{
-    border:1.5px solid var(--line);border-radius:20px;padding:16px 16px 12px;
-    background:var(--card);display:flex;flex-direction:column;align-items:flex-start;gap:10px;
+    border:1.5px solid var(--line);border-radius:16px;padding:10px;
+    background:var(--card);display:flex;flex-direction:row;align-items:center;gap:10px;
+    min-width:0;
   }
   .voice-card.selected{border-color:var(--indigo);background:var(--indigo-soft)}
   .voice-play{
-    width:72px;height:72px;border-radius:50%;border:0;cursor:pointer;padding:0;
+    width:48px;height:48px;border-radius:50%;border:0;cursor:pointer;padding:0;
     display:flex;align-items:center;justify-content:center;flex:none;
   }
   .voice-play span{
-    width:36px;height:36px;border-radius:50%;background:#fff;color:#17181c;
-    display:flex;align-items:center;justify-content:center;font-size:15px;
+    width:26px;height:26px;border-radius:50%;background:#fff;color:#17181c;
+    display:flex;align-items:center;justify-content:center;font-size:12px;
     box-shadow:0 2px 10px rgba(20,22,60,.25);
   }
   .hue-blue{background:radial-gradient(circle at 32% 28%,#c3cdf5,#7d8fe8 58%,#4a5fd0)}
@@ -92,13 +94,13 @@
   .hue-green{background:radial-gradient(circle at 32% 28%,#d3e6bd,#a3c47c 58%,#71984c)}
   .voice-select{
     border:0;background:none;cursor:pointer;font:inherit;color:var(--ink);
-    text-align:left;padding:2px 0 4px;width:100%;
+    text-align:left;padding:2px 0;width:auto;flex:1;min-width:0;
   }
-  .vname{display:block;font-size:20px;font-weight:700;line-height:1.3}
-  .vplace{display:block;font-size:14.5px;color:var(--muted);line-height:1.45}
-  .vtag{display:none;font-size:14px;font-weight:700;color:var(--indigo);margin-top:3px}
+  .vname{display:block;font-size:16.5px;font-weight:700;line-height:1.3}
+  .vplace{display:block;font-size:12.5px;color:var(--muted);line-height:1.45}
+  .vtag{display:none;font-size:12px;font-weight:700;color:var(--indigo);margin-top:3px}
   .voice-card.selected .vtag{display:block}
-  .voice-note{color:var(--muted);font-size:14.5px;line-height:1.55;margin:6px 2px 22px}
+  .voice-note{color:var(--muted);font-size:13.5px;line-height:1.5;margin:6px 2px 0}
   .instr-wrap{margin-bottom:22px}
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
   .chips button{
@@ -474,7 +476,11 @@
   @media (max-width:480px){
     .hero h1{font-size:27px}
     .card{padding:18px 16px}
-    .voice-play{width:60px;height:60px}
+    .voice-grid{grid-template-columns:1fr 1fr;gap:8px}
+    .voice-card{padding:8px;gap:8px}
+    .voice-play{width:42px;height:42px}
+    .vname{font-size:15.5px}
+    .vplace{font-size:12px}
     .actions{grid-template-columns:1fr 1fr}
     .actions .play{grid-column:1/-1}
     textarea{font-size:18px;min-height:160px}
@@ -551,7 +557,7 @@
       <div class="guest-head">
         <div>
           <h2>Listen Free — No Login Needed</h2>
-          <p id="guestIntro">Tap any voice to hear it, or type a short line and listen free —
+          <p id="guestIntro">Type a short line and listen free, or tap a voice artist below —
              no account needed. Log in when you want longer text and MP3 saving.</p>
         </div>
         <span class="guest-badge" id="guestBadge">Free for guests</span>
@@ -564,11 +570,7 @@
         <button type="button" id="guestLangHi" aria-pressed="false">Hindi</button>
       </div>
 
-      <label class="lbl" id="guestVoiceLbl">Tap a voice to hear it free</label>
-      <div class="voice-grid" id="guestVoiceGrid" role="group" aria-labelledby="guestVoiceLbl"></div>
-      <p class="voice-note">Voice previews are free for everyone — no login, no limit.</p>
-
-      <label class="lbl" for="guestText">Or type your own short line and listen</label>
+      <label class="lbl" for="guestText">Type your own short line and listen</label>
       <textarea id="guestText" lang="en" maxlength="200">Hello! You can listen to voices here for free, without logging in.</textarea>
       <div class="row">
         <span id="guestCount"></span>
@@ -576,6 +578,12 @@
       </div>
       <button type="button" class="make guest-make" id="guestListen">▶ Listen Free</button>
       <p class="status" id="guestStatus" role="status" aria-live="polite"></p>
+
+      <div class="voice-artists">
+        <label class="lbl" id="guestVoiceLbl">Voice Artists — tap one to hear it free</label>
+        <div class="voice-grid" id="guestVoiceGrid" role="group" aria-labelledby="guestVoiceLbl"></div>
+        <p class="voice-note">Voice previews are free for everyone — no login, no limit.</p>
+      </div>
 
       <div class="guest-login-row">
         <p>Want longer text, emotion styles and MP3 saving?<br>
@@ -795,9 +803,14 @@
       <button type="button" id="langHi" aria-pressed="false">Hindi</button>
     </div>
 
-    <label class="lbl" id="voiceLbl">Choose a voice — tap one to hear its preview</label>
-    <div class="voice-grid" id="voiceGrid" role="group" aria-labelledby="voiceLbl"></div>
-    <p class="voice-note" id="voiceNote"></p>
+    <label class="lbl" for="text" id="textLbl">Enter your text here</label>
+    <textarea id="text" lang="en">In a village there lived a clever fox. Every day he walked past the chicken farm and wondered, how will I catch a chicken today? One day he fell into a big trap. Everyone in the village laughed and said, cleverness does not always work.</textarea>
+    <div class="row">
+      <span id="count"></span>
+      <button type="button" class="clear-text" id="clearText">Clear text</button>
+    </div>
+    <p class="instr-note">Verb endings are corrected automatically for natural pronunciation — just write in normal spelling.</p>
+
 
     <div class="instr-wrap">
       <label class="lbl" for="instruction">Tell us how the voice should sound</label>
@@ -806,14 +819,6 @@
       <p class="instr-note">Write in English, Bangla or Hindi — pitch, speed, volume and pauses will follow your instruction.</p>
       <p class="applied" id="appliedStyle" role="status" aria-live="polite"></p>
     </div>
-
-    <label class="lbl" for="text" id="textLbl">Enter your text here</label>
-    <textarea id="text" lang="en">In a village there lived a clever fox. Every day he walked past the chicken farm and wondered, how will I catch a chicken today? One day he fell into a big trap. Everyone in the village laughed and said, cleverness does not always work.</textarea>
-    <div class="row">
-      <span id="count"></span>
-      <button type="button" class="clear-text" id="clearText">Clear text</button>
-    </div>
-    <p class="instr-note">Verb endings are corrected automatically for natural pronunciation — just write in normal spelling.</p>
 
     <div class="speed">
       <span id="speedLbl">Speed:</span>
@@ -826,6 +831,12 @@
 
     <button type="button" class="make" id="make">Generate Voice</button>
     <p class="status" id="status" role="status" aria-live="polite"></p>
+
+    <div class="voice-artists">
+      <label class="lbl" id="voiceLbl">Voice Artists — tap one to hear its preview</label>
+      <div class="voice-grid" id="voiceGrid" role="group" aria-labelledby="voiceLbl"></div>
+      <p class="voice-note" id="voiceNote"></p>
+    </div>
   </section>
 
   <section class="card player" id="playerCard" aria-label="Generated voice">
