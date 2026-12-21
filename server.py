@@ -962,6 +962,123 @@ async def synth_edge_test(text: str, voice_id: str, rate: str, pitch: str) -> by
     return bytes(audio)
 
 
+async def synthesize(text: str, voice_name: str, rate: str, pitch: str):
+    """One synthesis through the configured voice service -> (audio, mode)."""
+    voice_id = VOICES[voice_name]
+    if AZURE_KEY and AZURE_REGION:
+        return await synth_azure(text, voice_id, rate, pitch), "azure-official"
+    return await synth_edge_test(text, voice_id, rate, pitch), "edge-test-unofficial"
+
+
+# --- Voice-artist samples: fixed text per artist, generated ONCE and cached ---
+# Clicking an artist used to re-synthesize the same sample every time, so the
+# voice arrived 3-4 seconds after the tap. Now each of the 12 samples is made
+# once (warmed up in the background at startup, English first because the home
+# page opens in English), kept in memory, and served with long-lived HTTP
+# cache headers so the browser/CDN also keep it. Only these canonical
+# (language, voice) pairs exist on /api/sample - no arbitrary text - so the
+# endpoint cannot be used as free custom TTS and needs no quota.
+SAMPLE_RATE = "-4%"
+SAMPLE_PITCH_HZ = {"Anjali": 16, "Arjun": -16}  # matches the page's pitchHz
+SAMPLE_TEXTS = {
+    ("en", "Neerja"): "Hello! I am Neerja. I will read your text just like this.",
+    ("en", "Aria"): "Hello! I am Aria. I will read your text just like this.",
+    ("en", "Prabhat"): "Hello! I am Prabhat. I will read your text just like this.",
+    ("en", "Guy"): "Hello! I am Guy. I will read your text just like this.",
+    ("bn", "Tanisha"): "আসসালামু আলাইকুম! আমি তনিশা। আপনার লেখা আমি এভাবেই পড়ে শোনাব।",
+    ("bn", "Nabanita"): "আসসালামু আলাইকুম! আমি নবনীতা। আপনার লেখা আমি এভাবেই পড়ে শোনাব।",
+    ("bn", "Bashkar"): "আসসালামু আলাইকুম! আমি ভাস্কর। আপনার লেখা আমি এভাবেই পড়ে শোনাব।",
+    ("bn", "Pradeep"): "আসসালামু আলাইকুম! আমি প্রদীপ। আপনার লেখা আমি এভাবেই পড়ে শোনাব।",
+    ("hi", "Swara"): "नमस्ते! मैं स्वरा हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगी।",
+    ("hi", "Anjali"): "नमस्ते! मैं अंजलि हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगी।",
+    ("hi", "Madhur"): "नमस्ते! मैं मधुर हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगा।",
+    ("hi", "Arjun"): "नमस्ते! मैं अर्जुन हूँ। आपका लिखा मैं ऐसे ही पढ़कर सुनाऊँगा।",
+}
+SAMPLE_ORDER = list(SAMPLE_TEXTS.keys())  # en, then bn, then hi
+_sample_cache = {}    # key -> (audio_bytes, mode, etag)
+_sample_inflight = {}  # key -> asyncio.Task, so concurrent taps share one synth
+
+
+def _sample_key(lang: str, voice_name: str):
+    text = SAMPLE_TEXTS[(lang, voice_name)]
+    pitch = PITCH_SHIFT.get(voice_name, "+0Hz")
+    hz = SAMPLE_PITCH_HZ.get(voice_name, 0)
+    if hz:
+        base = int(re.sub(r"[^\-0-9]", "", pitch) or 0)
+        pitch = f"{base + hz:+d}Hz"
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    return (lang, voice_name, digest, SAMPLE_RATE, pitch)
+
+
+async def _make_sample(lang: str, voice_name: str):
+    key = _sample_key(lang, voice_name)
+    text = fix_bangla(SAMPLE_TEXTS[(lang, voice_name)])
+    audio, mode = await synthesize(text, voice_name, key[3], key[4])
+    etag = '"' + hashlib.sha256(audio).hexdigest()[:32] + '"'
+    _sample_cache[key] = (audio, mode, etag)
+    return _sample_cache[key]
+
+
+async def get_sample(lang: str, voice_name: str):
+    """Cached sample audio; concurrent requests await one shared synthesis."""
+    key = _sample_key(lang, voice_name)
+    if key in _sample_cache:
+        return _sample_cache[key], True
+    task = _sample_inflight.get(key)
+    if task is None:
+        task = asyncio.ensure_future(_make_sample(lang, voice_name))
+        _sample_inflight[key] = task
+
+        def _done(_t, k=key):
+            _sample_inflight.pop(k, None)
+
+        task.add_done_callback(_done)
+    return await task, False
+
+
+async def _warm_samples():
+    # Gentle background warm-up: 2 at a time, English first. Failures are
+    # retried naturally on the first real tap; never block startup/health.
+    sem = asyncio.Semaphore(2)
+
+    async def one(lang, voice_name):
+        async with sem:
+            try:
+                await get_sample(lang, voice_name)
+            except Exception as e:  # noqa: BLE001
+                log.warning("sample warm-up failed %s/%s: %s", lang, voice_name, e)
+
+    await asyncio.gather(*(one(lang, v) for lang, v in SAMPLE_ORDER))
+    log.info("voice samples cached: %d/%d", len(_sample_cache), len(SAMPLE_TEXTS))
+
+
+async def _start_sample_warmup(app: web.Application):
+    if os.environ.get("SAMPLE_WARMUP", "1") != "0":
+        app["sample_warmup"] = asyncio.ensure_future(_warm_samples())
+
+
+async def handle_sample(request: web.Request) -> web.Response:
+    lang = (request.query.get("lang") or "").strip().lower()
+    voice_name = (request.query.get("voice") or "").strip()
+    if (lang, voice_name) not in SAMPLE_TEXTS:
+        return web.json_response({"error": "Unknown sample"}, status=404)
+    try:
+        (audio, mode, etag), hit = await get_sample(lang, voice_name)
+    except Exception as e:  # noqa: BLE001
+        return web.json_response({"error": str(e)}, status=502)
+    headers = {
+        "X-Voice-Mode": mode,
+        "X-Sample-Cache": "HIT" if hit else "MISS",
+        # Versioned URL (?v=1) + ETag: browsers keep the sample for a week,
+        # so repeat taps play instantly even after a server restart.
+        "Cache-Control": "public, max-age=604800, immutable",
+        "ETag": etag,
+    }
+    if request.headers.get("If-None-Match") == etag:
+        return web.Response(status=304, headers=headers)
+    return web.Response(body=audio, content_type="audio/mpeg", headers=headers)
+
+
 async def handle_tts(request: web.Request) -> web.Response:
     try:
         data = await request.json()
@@ -1000,14 +1117,8 @@ async def handle_tts(request: web.Request) -> web.Response:
         base = int(re.sub(r"[^\-0-9]", "", pitch) or 0)
         pitch = f"{base + hz:+d}Hz"
     text = fix_bangla(text)
-    voice_id = VOICES[voice_name]
     try:
-        if AZURE_KEY and AZURE_REGION:
-            audio = await synth_azure(text, voice_id, rate, pitch)
-            mode = "azure-official"
-        else:
-            audio = await synth_edge_test(text, voice_id, rate, pitch)
-            mode = "edge-test-unofficial"
+        audio, mode = await synthesize(text, voice_name, rate, pitch)
     except Exception as e:  # noqa: BLE001
         return web.json_response({"error": str(e)}, status=502)
     return web.Response(
@@ -1017,12 +1128,83 @@ async def handle_tts(request: web.Request) -> web.Response:
     )
 
 
+# --- Country detection for pricing display (India: ₹ + UPI, else $ + PayPal) ---
+# Order: CDN/proxy country headers first (no lookup, no IP leaves the server),
+# then a cached IP-geolocation lookup, then the page falls back to the
+# browser's timezone/language. The user can always switch currency manually.
+GEO_HEADERS = ("CF-IPCountry", "X-Vercel-IP-Country", "X-Country-Code",
+               "X-AppEngine-Country", "CloudFront-Viewer-Country")
+_geo_cache = {}  # ip -> (country_or_None, expiry_ts)
+
+
+def _clean_country(value):
+    code = (value or "").strip().upper()
+    if re.fullmatch(r"[A-Z]{2}", code) and code not in ("XX", "T1", "A1", "A2"):
+        return code
+    return None
+
+
+def _client_ip(request: web.Request) -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    ip = forwarded.split(",")[0].strip() or (request.remote or "")
+    return ip
+
+
+def _is_public_ip(ip: str) -> bool:
+    import ipaddress
+
+    try:
+        return ipaddress.ip_address(ip).is_global
+    except ValueError:
+        return False
+
+
+async def _lookup_country(ip: str):
+    now = time.time()
+    cached = _geo_cache.get(ip)
+    if cached and cached[1] > now:
+        return cached[0]
+    country = None
+    if os.environ.get("GEO_LOOKUP", "1") != "0" and _is_public_ip(ip):
+        try:
+            timeout = ClientTimeout(total=2)
+            async with ClientSession(timeout=timeout) as s:
+                async with s.get(f"https://ipwho.is/{ip}?fields=country_code") as r:
+                    if r.status == 200:
+                        data = await r.json(content_type=None)
+                        country = _clean_country(data.get("country_code"))
+        except Exception:  # noqa: BLE001 - page falls back to timezone/language
+            country = None
+    if len(_geo_cache) > 5000:
+        _geo_cache.clear()
+    _geo_cache[ip] = (country, now + 3600)
+    return country
+
+
+async def handle_geo(request: web.Request) -> web.Response:
+    country, source = None, None
+    for header in GEO_HEADERS:
+        country = _clean_country(request.headers.get(header))
+        if country:
+            source = "header"
+            break
+    if not country:
+        country = await _lookup_country(_client_ip(request))
+        source = "ip" if country else None
+    return web.json_response(
+        {"country": country,
+         "currency": "INR" if country == "IN" else "USD" if country else None,
+         "source": source},
+        headers={"Cache-Control": "private, max-age=3600"})
+
+
 async def handle_health(request: web.Request) -> web.Response:
     return web.json_response(
         {
             "ok": True,
             "mode": "azure-official" if (AZURE_KEY and AZURE_REGION) else "edge-test-unofficial",
             "voices": list(VOICES.keys()),
+            "samplesCached": len(_sample_cache),
             "otpEmailConfigured": _otp_configured(),
             "databaseConfigured": _db_configured(),
             "emailPasswordConfigured": _email_auth_configured(),
@@ -1249,6 +1431,9 @@ def create_app() -> web.Application:
     app.router.add_get("/sitemap.xml", handle_sitemap)
     app.router.add_get("/api/health", handle_health)
     app.router.add_post("/api/tts", handle_tts)
+    app.router.add_get("/api/sample", handle_sample)
+    app.router.add_get("/api/geo", handle_geo)
+    app.on_startup.append(_start_sample_warmup)
     app.router.add_get("/api/auth/config", handle_auth_config)
     app.router.add_post("/api/auth/google", handle_google_auth)
     app.router.add_post("/api/auth/login", handle_login)
