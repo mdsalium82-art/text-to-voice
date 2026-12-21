@@ -882,30 +882,86 @@ VOICES = {
 PITCH_SHIFT = {"Anjali": "+8Hz", "Arjun": "-8Hz"}
 
 # Bangla pronunciation: habitual-past -ত, past -ল, future -ব are spoken with -ো
-# (ভাবত -> ভাবতো). Exceptions are nouns that must not change.
-EXCEPTIONS = {
-    "মত", "জগত", "সকল", "আসল", "মানব", "সম্ভব", "ডাকাত", "শিয়াল",
-    "সকাল", "রাত", "হাত", "ভাত", "ফল", "জল", "বল", "সব", "কল", "দল",
-    "পথ", "রথ", "শত", "গত", "হত", "নব", "ভব", "করব", "ধরব",
+# (ভাবত -> ভাবতো, বলল -> বললো, শোনাব -> শোনাবো). This mirrors the page's
+# respelling exactly, including its noun exceptions, so text the page has
+# already normalized is never "fixed" a second time into wrong words such
+# as বিশালো / দেয়ালো / পাগলো (the old short exception list did that).
+BN_FIX_EXACT = {
+    "যেত": "যেতো",
+    "খেত": "খেতো",
+    "পেত": "পেতো",
+    "দিত": "দিতো",
+    "নিত": "নিতো",
+    "গেল": "গেলো",
+    "এল": "এলো",
+    "পেল": "পেলো",
+    "দিল": "দিলো",
+    "নিল": "নিলো",
+    "ছিল": "ছিলো",
+    "হল": "হলো",
+    "রইল": "রইলো",
+    "সইল": "সইলো",
+    "বইল": "বইলো",
+    "হইল": "হইলো",
+    "যাব": "যাবো",
+    "খাব": "খাবো",
+    "পাব": "পাবো",
+    "দেব": "দেবো",
+    "নেব": "নেবো",
+    "বসাত": "বসাতো",
+    "ওঠাত": "ওঠাতো",
+    "মারাত": "মারাতো",
+    "ধরাত": "ধরাতো",
+    "খাটাত": "খাটাতো",
+    "আনাত": "আনাতো",
+    "করাত": "করাতো",
+    "বসাল": "বসালো",
+    "ওঠাল": "ওঠালো",
+    "মারাল": "মারালো",
+    "ধরাল": "ধরালো",
+    "ডাকাল": "ডাকালো",
+    "খাটাল": "খাটালো",
+    "আনাল": "আনালো",
+    "বসাব": "বসাবো",
+    "ওঠাব": "ওঠাবো",
+    "মারাব": "মারাবো",
+    "ধরাব": "ধরাবো",
+    "ডাকাব": "ডাকাবো",
+    "খাটাব": "খাটাবো",
+    "আনাব": "আনাবো",
+    "করাব": "করাবো",
+    "সবসময়": "সব সময়",
+    "কিভাবে": "কীভাবে"
 }
-# note: করব/ধরব handled below by verb rule before exception check for -ব verbs
-VERB_B = re.compile(r"(কর|ধর|যা|খা|দে|নে|হ|বল|চল|পড়|শুন|দেখ|লিখ)ব$")
+BN_FIX_EXCEPTIONS = set(
+    "মত জগত শরত ভরত পর্বত অভিমত সহমত একমত দ্বিমত জনমত মতামত অসত আদত সুরত কুদরত শরিয়ত হকিকত হাকিকত লানত মেহনত সুন্নত উম্মত হিকমত নসিহত মুসিবত কিয়ামত কেয়ামত ইবাদত মহব্বত সোহবত খিদমত আমানত জামানত হেফাজত ইজাজত দৌলত নেয়ামত কেরামত হিম্মত কিসমত রহমত বরকত ফুরসত হযরত ইজ্জত হাজত শরাফত তরিকত খেলাফত ইমামত ডাকাত প্রভাত সংঘাত ব্যাঘাত প্রতিঘাত জামাত জান্নাত শাহাদাত মোনাজাত মুনাজাত নেহাত হায়াত নাজাত আখেরাত সালতানাত সকল আসল নকল পাগল ছাগল বাদল কাজল সবল দুর্বল কোমল শ্যামল উজ্জ্বল চঞ্চল অঞ্চল মঙ্গল জঙ্গল কমল বিমল নির্মল শীতল বোতল মাদল কোতল মণ্ডল কুণ্ডল অমল পরিমল সজল অতল কাতল আঁচল পিছল কুশল কৌশল ফসল বিকাল শিয়াল বেড়াল খেয়াল দেয়াল বিশাল মাতাল কাঙাল পাতাল রসাল বেতাল রাখাল আড়াল করাল ভয়াল দয়াল গোপাল নেপাল ভূপাল মানব দানব কেশব মাধব যাদব পাণ্ডব কৌরব রাঘব ভৈরব বৈষ্ণব উৎসব সম্ভব অসম্ভব বিপ্লব পল্লব আরব নীরব গৌরব বৈভব সব শব যব রব কিতাব হিসাব জবাব নবাব কাবাব শরাব স্বভাব প্রভাব খেতাব গোলাব নেকাব হিজাব জনাব আসহাব ইনকিলাব".split()
+)
+
+
+def _fix_bangla_word(w: str) -> str:
+    if w in BN_FIX_EXACT:
+        return BN_FIX_EXACT[w]
+    if w in BN_FIX_EXCEPTIONS:
+        return w
+    if w.endswith("ছিল"):
+        return w + "ো"  # করছিল -> করছিলো
+    if len(w) < 2:
+        return w
+    last, prev = w[-1], w[-2]
+    prev_consonant = bool(re.match(r"[ক-হড়ঢ়য়]", prev))
+    if prev_consonant and last in ("ত", "ব"):
+        return w + "ো"
+    if prev_consonant and last == "ল" and len(w) >= 3:
+        return w + "ো"
+    if len(w) >= 5 and re.search(r"(াত|াল|াব)$", w):
+        return w + "ো"
+    if w.endswith("াইত"):
+        return w + "ো"  # চাইত, গাইত
+    return w
 
 
 def fix_bangla(text: str) -> str:
-    def fix_word(w: str) -> str:
-        core = w.strip("।,.!?;:\"'()")
-        if not core or not re.search(r"[\u0980-\u09FF]", core):
-            return w
-        if VERB_B.search(core):
-            return w.replace(core, core + "ো")
-        if core in EXCEPTIONS:
-            return w
-        if re.search(r"[তল]$", core) and len(core) >= 3:
-            return w.replace(core, core + "ো")
-        return w
-
-    return " ".join(fix_word(w) for w in text.split(" "))
+    return re.sub(r"[\u0980-\u09FF]+", lambda m: _fix_bangla_word(m.group(0)), text)
 
 
 # simple per-IP daily guest quota (in-memory; resets on restart -
@@ -926,12 +982,16 @@ def check_quota(ip: str, chars: int) -> bool:
     return True
 
 
-async def synth_azure(text: str, voice_id: str, rate: str, pitch: str) -> bytes:
+async def synth_azure(text: str, voice_id: str, rate: str, pitch: str,
+                      volume: str = "+0%") -> bytes:
     lang = "-".join(voice_id.split("-")[:2])
+    safe_text = (text.replace("&", "&amp;").replace("<", "&lt;")
+                 .replace(">", "&gt;"))
     ssml = (
         f"<speak version='1.0' xml:lang='{lang}'>"
         f"<voice name='{voice_id}'>"
-        f"<prosody rate='{rate}' pitch='{pitch}'>{text}</prosody>"
+        f"<prosody rate='{rate}' pitch='{pitch}' volume='{volume}'>"
+        f"{safe_text}</prosody>"
         f"</voice></speak>"
     )
     url = f"https://{AZURE_REGION}.tts.speech.microsoft.com/cognitiveservices/v1"
@@ -948,11 +1008,13 @@ async def synth_azure(text: str, voice_id: str, rate: str, pitch: str) -> bytes:
             return await r.read()
 
 
-async def synth_edge_test(text: str, voice_id: str, rate: str, pitch: str) -> bytes:
+async def synth_edge_test(text: str, voice_id: str, rate: str, pitch: str,
+                          volume: str = "+0%") -> bytes:
     import edge_tts  # unofficial test-mode client
 
     proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY") or None
-    comm = edge_tts.Communicate(text, voice_id, rate=rate, pitch=pitch, proxy=proxy)
+    comm = edge_tts.Communicate(text, voice_id, rate=rate, pitch=pitch,
+                                volume=volume, proxy=proxy)
     audio = bytearray()
     async for chunk in comm.stream():
         if chunk["type"] == "audio":
@@ -962,12 +1024,345 @@ async def synth_edge_test(text: str, voice_id: str, rate: str, pitch: str) -> by
     return bytes(audio)
 
 
-async def synthesize(text: str, voice_name: str, rate: str, pitch: str):
+async def synthesize(text: str, voice_name: str, rate: str, pitch: str,
+                     volume: str = "+0%"):
     """One synthesis through the configured voice service -> (audio, mode)."""
     voice_id = VOICES[voice_name]
     if AZURE_KEY and AZURE_REGION:
-        return await synth_azure(text, voice_id, rate, pitch), "azure-official"
-    return await synth_edge_test(text, voice_id, rate, pitch), "edge-test-unofficial"
+        return await synth_azure(text, voice_id, rate, pitch, volume), "azure-official"
+    return await synth_edge_test(text, voice_id, rate, pitch, volume), "edge-test-unofficial"
+
+
+# --- Auto Emotion: read the story's feeling, voice it naturally ----------
+# Every artist is "told" the same thing by default: follow the emotion in
+# the text. The text is split into narration / dialogue segments, each
+# segment's emotion is detected (English, Bangla and Hindi words, plus
+# punctuation), and pitch / rate / volume follow that emotion. A user's
+# own instruction always wins over Auto Emotion. Bangla prosody changes
+# are deliberately gentle (roughly half strength, tightly capped) so the
+# Bangla voices stay natural; English keeps the full range.
+EMOTION_PROSODY = {
+    # emotion: (pitch Hz, rate %, volume %, pause level)
+    "happy":    (12, 8, 10, 0),
+    "sad":      (-12, -8, -12, 1),
+    "angry":    (7, 10, 24, 0),
+    "fear":     (-10, -7, -8, 2),
+    "surprise": (16, 10, 12, 0),
+    "calm":     (-6, -7, -10, 1),
+    "neutral":  (0, 0, 0, 0),
+}
+EMOTION_WORDS = {
+    "happy": (
+        "happy happily joy joyful cheerful laughed laughing laughter smile "
+        "smiled smiling delighted wonderful hooray yay celebrate celebration "
+        "খুশি খুশিতে আনন্দ আনন্দে হাসি হেসে হাসল হাসছিল হাসতে মজা মজার "
+        "উল্লাস উৎসব ধন্যবাদ বাহ চমৎকার দারুণ "
+        "खुश खुशी हँसी हँसकर हँसते मुस्कान आनंद मज़ा मजा बधाई वाह शानदार"
+    ).split(),
+    "sad": (
+        "sad sadly sorrow cried crying tears tearful lonely grief unhappy "
+        "miserable wept sobbed heartbroken "
+        "দুঃখ দুঃখে কান্না কাঁদল কাঁদছিল কাঁদতে কাঁদো কেঁদে চোখের জল বিষণ্ণ একা একলা "
+        "কষ্ট কষ্টে মন খারাপ হায় আফসোস "
+        "दुख दुखी रोया रोई रोते आँसू आंसू उदास अकेला अकेली तकलीफ अफसोस"
+    ).split(),
+    "angry": (
+        "angry angrily furious shouted shouting yelled rage scolded "
+        "রাগ রাগে রেগে চিৎকার ধমক ধমকে বকল বকুনি ক্রোধ ক্ষেপে "
+        "गुस्सा गुस्से चिल्लाया चिल्लाई डाँटा डांटा नाराज़ नाराज"
+    ).split(),
+    "fear": (
+        "afraid scared frightened fear fearful terrified trembling horror "
+        "ghost ghosts dark darkness danger dangerous trap trapped "
+        "ভয় ভয়ে ভীত আতঙ্ক কাঁপছিল কাঁপতে ভূত অন্ধকার বিপদ ফাঁদ ফাঁদে "
+        "ডর ডরে ভয়ংকর "
+        "डर डरा डरी डरकर भूत अंधेरा अँधेरा खतरा जाल काँप काँपते"
+    ).split(),
+    "surprise": (
+        "suddenly surprised surprise amazed astonished wow oh no what "
+        "হঠাৎ অবাক বিস্ময় চমকে ওমা আরে একি সত্যি "
+        "अचानक हैरान आश्चर्य अरे वाह क्या सच"
+    ).split(),
+    "calm": (
+        "calm calmly quietly gently peaceful peace slowly softly "
+        "শান্ত শান্তভাবে ধীরে ধীরে আস্তে নরম মৃদু চুপচাপ নিশ্চিন্ত "
+        "शांत शांति धीरे धीरे आराम से चुपचाप"
+    ).split(),
+}
+_EMOTION_NEGATORS = ("not", "never", "no", "না", "নয়", "নেই", "नहीं", "मत", "ना")
+_DIALOGUE_RE = re.compile(
+    r"[\"“«]([^\"”»]{1,600})[\"”»]|[‘']([^‘’']{2,600})[’']")
+_SENTENCE_RE = re.compile(r"[^।.!?…]+(?:[।.!?…]+|$)")
+
+
+def _emotion_scores(text: str) -> dict:
+    t = " " + re.sub(r"\s+", " ", text.lower()) + " "
+    scores = {}
+    for emotion, words in EMOTION_WORDS.items():
+        score = 0
+        for word in words:
+            start = 0
+            while True:
+                idx = t.find(word, start)
+                if idx < 0:
+                    break
+                before = t[max(0, idx - 18):idx]
+                after = t[idx + len(word):idx + len(word) + 18]
+                negated = any(
+                    re.search(r"(?:^|\s)" + re.escape(n) + r"\s*$", before) or
+                    re.match(r"\s*" + re.escape(n) + r"(?:\s|[।,.!?]|$)", after)
+                    for n in _EMOTION_NEGATORS)
+                if not negated:
+                    score += 2 if len(word) > 3 else 1
+                start = idx + len(word)
+        if score:
+            scores[emotion] = score
+    # Punctuation speaks too: "!" lifts, "?" wonders, "…" hesitates.
+    if "!" in text:
+        scores["surprise"] = scores.get("surprise", 0) + 2
+        scores["happy"] = scores.get("happy", 0) + 1
+    if "?" in text:
+        scores["surprise"] = scores.get("surprise", 0) + 2
+    if "…" in text or "..." in text:
+        scores["calm"] = scores.get("calm", 0) + 1
+        scores["sad"] = scores.get("sad", 0) + 1
+    return scores
+
+
+def detect_emotion(text: str, context: str = "") -> str:
+    """Strongest emotion in a segment; nearby narration can colour dialogue."""
+    scores = _emotion_scores(text)
+    if context:
+        for emotion, score in _emotion_scores(context).items():
+            scores[emotion] = scores.get(emotion, 0) + score * 0.75
+    if not scores:
+        return "neutral"
+    # Deterministic tie-break: stronger feelings first.
+    order = ["angry", "fear", "sad", "happy", "surprise", "calm"]
+    return max(scores, key=lambda e: (scores[e], -order.index(e)))
+
+
+def _split_long_segment(text: str, limit: int = 280):
+    if len(text) <= limit:
+        return [text]
+    pieces, buf = [], ""
+    for clause in re.split(r"(?<=[,;:—–])\s+", text):
+        while len(clause) > limit:
+            cut = clause.rfind(" ", 0, limit)
+            if cut < limit * 0.4:
+                cut = limit
+            piece, clause = clause[:cut].strip(), clause[cut:].strip()
+            if buf and len(buf) + 1 + len(piece) > limit:
+                pieces.append(buf)
+                buf = ""
+            buf = (buf + " " + piece).strip()
+            if len(buf) >= limit:
+                pieces.append(buf)
+                buf = ""
+        if buf and len(buf) + 1 + len(clause) > limit:
+            pieces.append(buf)
+            buf = ""
+        buf = (buf + " " + clause).strip()
+    if buf:
+        pieces.append(buf)
+    return [p for p in pieces if p]
+
+
+def emotion_segments(text: str):
+    """Split story text into [{text, emotion, dialogue}] segments.
+
+    Quoted dialogue keeps its character's emotion (helped by the
+    narration around it, e.g. 'he cried, "..."'); narration follows
+    its own feeling. Adjacent segments with the same emotion merge.
+    """
+    raw = re.sub(r"[ \t]+", " ", str(text or "")).strip()
+    if not raw:
+        return []
+    # First pass: dialogue spans vs narration, in order.
+    spans, pos = [], 0
+    for m in _DIALOGUE_RE.finditer(raw):
+        if m.start() > pos:
+            spans.append((raw[pos:m.start()], False))
+        spans.append(((m.group(1) or m.group(2) or "").strip(), True))
+        pos = m.end()
+    if pos < len(raw):
+        spans.append((raw[pos:], False))
+    # Second pass: sentences inside narration; dialogue stays whole
+    # (split only when very long).
+    pieces = []
+    for span, dialogue in spans:
+        span = span.strip(" \n")
+        if not span:
+            continue
+        if dialogue:
+            for piece in _split_long_segment(span):
+                pieces.append({"text": piece, "dialogue": True})
+        else:
+            for sentence in _SENTENCE_RE.findall(span):
+                sentence = sentence.strip()
+                if not sentence:
+                    continue
+                for piece in _split_long_segment(sentence):
+                    pieces.append({"text": piece, "dialogue": False})
+    if not pieces:
+        pieces = [{"text": raw, "dialogue": False}]
+    # Emotion per piece, with neighbouring narration as dialogue context
+    # and a gentle carry-over so a feeling does not switch off mid-scene.
+    previous = "neutral"
+    for i, piece in enumerate(pieces):
+        emotion = detect_emotion(piece["text"])
+        if piece["dialogue"]:
+            scores = _emotion_scores(piece["text"])
+            if i > 0 and not pieces[i - 1]["dialogue"]:
+                for e, v in _emotion_scores(pieces[i - 1]["text"]).items():
+                    scores[e] = scores.get(e, 0) + v * 0.9
+            if i + 1 < len(pieces) and not pieces[i + 1]["dialogue"]:
+                for e, v in _emotion_scores(pieces[i + 1]["text"]).items():
+                    scores[e] = scores.get(e, 0) + v * 0.3
+            if scores:
+                order = ["angry", "fear", "sad", "happy", "surprise", "calm"]
+                emotion = max(scores,
+                              key=lambda e: (scores[e], -order.index(e)))
+        if emotion == "neutral" and previous != "neutral" and (
+                piece["dialogue"] or len(piece["text"]) <= 90):
+            emotion = previous
+            piece["carried"] = True
+        piece["emotion"] = emotion
+        if emotion != "neutral":
+            previous = emotion
+    # Merge neighbours that would sound the same anyway.
+    merged = []
+    for piece in pieces:
+        if (merged and merged[-1]["emotion"] == piece["emotion"]
+                and merged[-1]["dialogue"] == piece["dialogue"]
+                and len(merged[-1]["text"]) + 1 + len(piece["text"]) <= 420):
+            merged[-1]["text"] += " " + piece["text"]
+        else:
+            merged.append(dict(piece))
+    return merged
+
+
+def _clamp(value, lo, hi):
+    return max(lo, min(hi, value))
+
+
+def _parse_pct(value, default=0):
+    try:
+        return int(re.sub(r"[^-\d]", "", str(value)) or default)
+    except (TypeError, ValueError):
+        return default
+
+
+def _parse_hz(value, default=0):
+    try:
+        return int(re.sub(r"[^-\d]", "", str(value)) or default)
+    except (TypeError, ValueError):
+        return default
+
+
+def _fmt_pct(value):
+    return f"{int(round(value)):+d}%"
+
+
+def _fmt_hz(value):
+    return f"{int(round(value)):+d}Hz"
+
+
+def prosody_for(lang: str, base_rate_pct: int, base_pitch_hz: int,
+                pitch_delta: int, rate_delta: int, vol_delta: int,
+                intensity: float = 1.0):
+    """Combine base voice settings with an emotion/instruction delta.
+
+    Bangla changes are halved and tightly capped so the voice stays
+    natural; other languages use the full delta.
+    """
+    if lang == "bn":
+        pitch_delta = _clamp(pitch_delta * 0.45 * intensity, -6, 6)
+        rate_delta = _clamp(rate_delta * 0.5 * intensity, -5, 5)
+        vol_delta = _clamp(vol_delta * 0.5 * intensity, -8, 8)
+    else:
+        pitch_delta = _clamp(pitch_delta * intensity, -20, 22)
+        rate_delta = _clamp(rate_delta * intensity, -14, 14)
+        vol_delta = _clamp(vol_delta * intensity, -30, 30)
+    rate = _clamp(base_rate_pct + rate_delta, -50, 50)
+    pitch = _clamp(base_pitch_hz + pitch_delta, -45, 50)
+    volume = _clamp(vol_delta, -40, 35)
+    return _fmt_pct(rate), _fmt_hz(pitch), _fmt_pct(volume)
+
+
+def instruction_deltas(style):
+    """User instruction style from the page, or None if none was given."""
+    if not isinstance(style, dict):
+        return None
+    labels = style.get("labels") or []
+    pitch = _clamp(_parse_hz(style.get("pitch", 0)), -40, 45)
+    rate = _clamp(_parse_pct(style.get("rate", 0)), -40, 40)
+    vol = _clamp(_parse_pct(style.get("vol", 0)), -45, 35)
+    try:
+        pause = _clamp(int(style.get("pause", 0)), 0, 2)
+    except (TypeError, ValueError):
+        pause = 0
+    if not labels and not (pitch or rate or vol or pause):
+        return None
+    return pitch, rate, vol, pause
+
+
+async def synthesize_emotional(text: str, voice_name: str, lang: str,
+                               base_rate_pct: int, base_pitch_hz: int,
+                               auto_emotion: bool, style):
+    """Synthesize with story emotion (or the user's instruction).
+
+    Returns (audio_bytes, mode, emotion_summary). Segments are made
+    a few at a time and joined in order into one MP3.
+    """
+    deltas = instruction_deltas(style)
+    if deltas is not None:
+        # The user's own instruction has priority over Auto Emotion.
+        pitch, rate, vol, _pause = deltas
+        r, p, v = prosody_for(lang, base_rate_pct, base_pitch_hz,
+                              pitch, rate, vol)
+        audio, mode = await synthesize(text, voice_name, r, p, v)
+        return audio, mode, "instruction"
+    if not auto_emotion:
+        r, p, v = prosody_for(lang, base_rate_pct, base_pitch_hz, 0, 0, 0)
+        audio, mode = await synthesize(text, voice_name, r, p, v)
+        return audio, mode, "off"
+    segments = emotion_segments(text)
+    if len(segments) <= 1:
+        emotion = segments[0]["emotion"] if segments else "neutral"
+        pitch, rate, vol, _pause = EMOTION_PROSODY[emotion]
+        intensity = 1.2 if segments and segments[0]["dialogue"] else 1.0
+        r, p, v = prosody_for(lang, base_rate_pct, base_pitch_hz,
+                              pitch, rate, vol, intensity)
+        audio, mode = await synthesize(text, voice_name, r, p, v)
+        return audio, mode, emotion
+    sem = asyncio.Semaphore(3)
+
+    async def make(segment):
+        pitch, rate, vol, _pause = EMOTION_PROSODY[segment["emotion"]]
+        intensity = 1.25 if segment["dialogue"] else 1.0
+        if segment.get("carried"):
+            intensity *= 0.6
+        if segment["dialogue"] and segment["emotion"] == "neutral":
+            pitch, rate, vol = 4, 2, 4  # a character speaking, gently lifted
+        r, p, v = prosody_for(lang, base_rate_pct, base_pitch_hz,
+                              pitch, rate, vol, intensity)
+        async with sem:
+            try:
+                return await synthesize(segment["text"], voice_name, r, p, v)
+            except Exception:
+                await asyncio.sleep(0.6)
+                return await synthesize(segment["text"], voice_name, r, p, v)
+
+    results = await asyncio.gather(*(make(s) for s in segments))
+    audio = b"".join(item[0] for item in results)
+    mode = results[0][1]
+    counts = {}
+    for segment in segments:
+        counts[segment["emotion"]] = counts.get(segment["emotion"], 0) + 1
+    summary = ",".join(f"{k}:{counts[k]}" for k in sorted(counts))
+    return audio, mode, summary
+
 
 
 # --- Voice-artist samples: fixed text per artist, generated ONCE and cached ---
@@ -979,6 +1374,7 @@ async def synthesize(text: str, voice_name: str, rate: str, pitch: str):
 # (language, voice) pairs exist on /api/sample - no arbitrary text - so the
 # endpoint cannot be used as free custom TTS and needs no quota.
 SAMPLE_RATE = "-4%"
+SAMPLE_RATE_BN = "-2%"  # Bangla artists: gentler pace, more natural
 SAMPLE_PITCH_HZ = {"Anjali": 16, "Arjun": -16}  # matches the page's pitchHz
 SAMPLE_TEXTS = {
     ("en", "Neerja"): "Hello! I am Neerja. I will read your text just like this.",
@@ -1007,7 +1403,8 @@ def _sample_key(lang: str, voice_name: str):
         base = int(re.sub(r"[^\-0-9]", "", pitch) or 0)
         pitch = f"{base + hz:+d}Hz"
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-    return (lang, voice_name, digest, SAMPLE_RATE, pitch)
+    rate = SAMPLE_RATE_BN if lang == "bn" else SAMPLE_RATE
+    return (lang, voice_name, digest, rate, pitch)
 
 
 async def _make_sample(lang: str, voice_name: str):
@@ -1107,24 +1504,35 @@ async def handle_tts(request: web.Request) -> web.Response:
         return web.json_response(
             {"error": "Free daily limit finished. Please log in / upgrade."}, status=429
         )
-    rate = data.get("rate") or "-4%"
-    pitch = data.get("pitch") or PITCH_SHIFT.get(voice_name, "+0Hz")
-    try:
-        hz = int(data.get("pitchHz") or 0)
-    except (TypeError, ValueError):
-        hz = 0
-    if hz:
-        base = int(re.sub(r"[^\-0-9]", "", pitch) or 0)
-        pitch = f"{base + hz:+d}Hz"
+    # Base settings (speed + the artist's own tone) stay separate from
+    # emotion/instruction deltas, so nothing is applied twice. Older
+    # clients that only send rate/pitchHz keep working as before.
+    lang = str(data.get("lang") or VOICES[voice_name].split("-")[0]).lower()
+    if lang not in ("en", "bn", "hi"):
+        lang = VOICES[voice_name].split("-")[0]
+    if "baseRatePct" in data or "basePitchHz" in data:
+        base_rate = _clamp(_parse_pct(data.get("baseRatePct"), -4), -50, 50)
+        base_pitch = _clamp(_parse_hz(data.get("basePitchHz"), 0), -45, 50)
+    else:
+        base_rate = _clamp(_parse_pct(data.get("rate"), -4), -50, 50)
+        base_pitch = _parse_hz(data.get("pitch") or
+                               PITCH_SHIFT.get(voice_name, "+0Hz"))
+        base_pitch += _clamp(_parse_hz(data.get("pitchHz"), 0), -60, 60)
+    auto_emotion = data.get("autoEmotion", True)
+    auto_emotion = auto_emotion is not False and str(auto_emotion).lower() != "false"
+    style = data.get("instructionStyle")
     text = fix_bangla(text)
     try:
-        audio, mode = await synthesize(text, voice_name, rate, pitch)
+        audio, mode, emotion = await synthesize_emotional(
+            text, voice_name, lang, base_rate, base_pitch,
+            auto_emotion, style)
     except Exception as e:  # noqa: BLE001
         return web.json_response({"error": str(e)}, status=502)
     return web.Response(
         body=audio,
         content_type="audio/mpeg",
-        headers={"X-Voice-Mode": mode, "Cache-Control": "no-store"},
+        headers={"X-Voice-Mode": mode, "Cache-Control": "no-store",
+                 "X-Auto-Emotion": emotion},
     )
 
 
