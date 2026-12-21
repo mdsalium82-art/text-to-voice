@@ -18,6 +18,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -27,6 +28,9 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs
 
 from aiohttp import ClientSession, ClientTimeout, web
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("ai-voice")
 
 PORT = int(os.environ.get("PORT", "8000"))
 AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "").strip()
@@ -126,28 +130,64 @@ def _parse_time(value):
         return 0.0
 
 
-async def _db_request(method: str, table: str, params=None, payload=None):
-    """One Supabase PostgREST call. Service-role key stays on the server."""
-    if not _db_configured():
-        raise DatabaseError("Database is not configured")
-    url = f"{SUPABASE_URL}/rest/v1/{table}"
+def _supabase_headers() -> dict:
+    """Headers for Supabase PostgREST.
+
+    New sb_secret_/sb_publishable_ keys are opaque, not JWTs: Supabase
+    requires them on the apikey header only. Sending one as
+    Authorization: Bearer can be rejected as an invalid JWT.
+    Legacy service_role/anon keys are JWTs and keep the old shape:
+    apikey + Authorization: Bearer.
+    """
     headers = {
         "apikey": SUPABASE_SERVICE_ROLE_KEY,
-        "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
         "Content-Type": "application/json",
         "Accept": "application/json",
         "Prefer": "return=representation",
     }
+    if not SUPABASE_SERVICE_ROLE_KEY.startswith("sb_"):
+        headers["Authorization"] = f"Bearer {SUPABASE_SERVICE_ROLE_KEY}"
+    return headers
+
+
+def _safe_error_code(text: str) -> str:
+    """PostgREST/Postgres error code only; never log the message/body."""
+    try:
+        data = json.loads(text)
+    except Exception:  # noqa: BLE001
+        return ""
+    if isinstance(data, dict):
+        code = str(data.get("code") or "")
+        if re.fullmatch(r"[A-Za-z0-9_.-]{1,40}", code):
+            return code
+    return ""
+
+
+async def _db_request(method: str, table: str, params=None, payload=None):
+    """One Supabase PostgREST call. Secret key stays on the server."""
+    if not _db_configured():
+        raise DatabaseError("Database is not configured")
+    url = f"{SUPABASE_URL}/rest/v1/{table}"
     try:
         async with ClientSession(timeout=ClientTimeout(total=15)) as session:
             async with session.request(
-                method, url, params=params or {}, json=payload, headers=headers
+                method, url, params=params or {}, json=payload,
+                headers=_supabase_headers()
             ) as r:
                 text = await r.text()
-                if r.status == 409:
-                    raise DuplicateAccount(text[:200])
                 if r.status not in (200, 201, 204):
-                    raise DatabaseError(f"Supabase HTTP {r.status}")
+                    code = _safe_error_code(text)
+                    # Safe diagnostics only: no key, email, body or message.
+                    log.warning(
+                        "Supabase request failed method=%s table=%s "
+                        "status=%s code=%s key_type=%s",
+                        method, table, r.status, code or "-",
+                        "sb_secret" if SUPABASE_SERVICE_ROLE_KEY.startswith(
+                            "sb_secret_") else "legacy_or_other")
+                    if r.status == 409 and code == "23505":
+                        raise DuplicateAccount("duplicate")
+                    raise DatabaseError(
+                        f"Supabase HTTP {r.status} code {code or '-'}")
                 if not text:
                     return []
                 data = json.loads(text)
@@ -155,7 +195,9 @@ async def _db_request(method: str, table: str, params=None, payload=None):
     except (DuplicateAccount, DatabaseError):
         raise
     except Exception as e:  # noqa: BLE001 - never leak DB details to browser
-        raise DatabaseError(str(e)[:200]) from e
+        log.warning("Supabase request error method=%s table=%s type=%s",
+                    method, table, type(e).__name__)
+        raise DatabaseError("Supabase request failed") from e
 
 
 async def _db_get_user(email: str):
@@ -416,6 +458,9 @@ async def _send_otp_email(email: str, code: str, purpose: str = "signup") -> Non
                       "textContent": text, "htmlContent": html},
             ) as r:
                 if r.status not in (200, 201):
+                    body = await r.text()
+                    log.warning("Brevo OTP email failed status=%s code=%s",
+                                r.status, _safe_error_code(body) or "-")
                     raise RuntimeError(f"Brevo HTTP {r.status}")
             return
         async with session.post(

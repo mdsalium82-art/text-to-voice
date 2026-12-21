@@ -86,3 +86,11 @@ alter table creations enable row level security;
 
 revoke all on app_users, auth_otps, payments, creations from anon;
 revoke all on app_users, auth_otps, payments, creations from authenticated;
+
+-- RLS bypass is not a table grant. New Supabase projects may not grant
+-- these SQL-created tables to service_role automatically, and PostgREST
+-- then rejects even the sb_secret_/service-role server key. Grant only
+-- the server role; anon/authenticated above stay locked out.
+grant usage on schema public to service_role;
+grant all on app_users, auth_otps, payments, creations to service_role;
+grant usage, select on all sequences in schema public to service_role;
