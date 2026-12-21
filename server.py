@@ -18,8 +18,10 @@ import hashlib
 import hmac
 import os
 import re
+import secrets
 import time
 from collections import defaultdict
+from urllib.parse import parse_qs
 
 from aiohttp import ClientSession, web
 
@@ -27,6 +29,169 @@ PORT = int(os.environ.get("PORT", "8000"))
 AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "").strip()
 AZURE_REGION = os.environ.get("AZURE_SPEECH_REGION", "").strip()
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
+# --- PayPal (Website Payments Standard; only the seller email is needed) ---
+# Paid plans, charged in USD by PayPal on BOTH plans:
+#   starter-50000 : $10 = 50,000 characters
+#   unlimited-20  : $20 = Unlimited
+# PayPal India cannot receive INR or domestic payments (since 1 Apr 2021),
+# so PayPal is for buyers outside India; Indian buyers use the UPI scanner.
+PAYPAL_EMAIL = os.environ.get("PAYPAL_EMAIL", "mdsalium82@gmail.com").strip()
+PAYPAL_PLANS = {
+    "starter-50000": {
+        "plan": "starter", "name": "AI Voice 50,000 Characters Plan",
+        "amountUsd": os.environ.get("PAYPAL_STARTER_USD", "10.00").strip(),
+        "chars": 50000,
+    },
+    "unlimited-20": {
+        "plan": "unlimited", "name": "AI Voice Unlimited Plan",
+        "amountUsd": os.environ.get("PAYPAL_UNLIMITED_USD", "20.00").strip(),
+        "chars": None,  # unlimited
+    },
+}
+# IPN postback endpoint; set to https://ipnpb.sandbox.paypal.com/cgi-bin/webscr for sandbox tests.
+PAYPAL_IPN_VERIFY_URL = os.environ.get(
+    "PAYPAL_IPN_VERIFY_URL", "https://ipnpb.paypal.com/cgi-bin/webscr").strip()
+paypal_payments = []      # verified IPN records (in-memory; move to DB to auto-activate)
+paypal_seen_txn = set()   # txn_id de-duplication (PayPal retries IPN)
+# --- Real email OTP (server-side; code is NEVER returned to the browser) ---
+# Free sending via HTTPS API (Render free blocks SMTP ports 25/465/587):
+#   Brevo (recommended): 300 emails/day free. Set BREVO_API_KEY + OTP_FROM_EMAIL
+#   Resend (alternative): 3,000/month, 100/day free, needs verified domain.
+#   Set RESEND_API_KEY + OTP_FROM_EMAIL.
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
+OTP_FROM_EMAIL = os.environ.get("OTP_FROM_EMAIL", "").strip()
+OTP_FROM_NAME = os.environ.get("OTP_FROM_NAME", "AI Voice").strip() or "AI Voice"
+OTP_SECRET = os.environ.get("OTP_SECRET", "").strip()
+OTP_TTL_SECONDS = int(os.environ.get("OTP_TTL_SECONDS", "300"))
+OTP_RESEND_COOLDOWN = int(os.environ.get("OTP_RESEND_COOLDOWN", "30"))
+OTP_MAX_ATTEMPTS = 5
+otp_store = {}          # email -> {hash, expires, attempts, last_sent}
+otp_send_log = defaultdict(list)  # email/ip -> [timestamps] rate limit
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+def _otp_secret() -> bytes:
+    # Stable secret from env; fallback derives from API keys so restarts keep
+    # verifying codes sent minutes earlier. Set OTP_SECRET in Render for best practice.
+    raw = OTP_SECRET or BREVO_API_KEY or RESEND_API_KEY or "text-to-voice-otp"
+    return hashlib.sha256(("otp:" + raw).encode()).digest()
+
+def _otp_hash(email: str, code: str) -> str:
+    return hmac.new(_otp_secret(), f"{email}:{code}".encode(), hashlib.sha256).hexdigest()
+
+def _otp_configured() -> bool:
+    return bool(OTP_FROM_EMAIL and (BREVO_API_KEY or RESEND_API_KEY))
+
+async def _send_otp_email(email: str, code: str) -> None:
+    subject = f"Your AI Voice verification code: {code}"
+    text = (f"Your AI Voice verification code is {code}.\n\n"
+            f"It expires in {OTP_TTL_SECONDS // 60} minutes. "
+            "If you did not try to sign in, ignore this email.")
+    html = (f"<p>Your AI Voice verification code is:</p>"
+            f"<p style='font-size:32px;font-weight:bold;letter-spacing:6px'>{code}</p>"
+            f"<p>It expires in {OTP_TTL_SECONDS // 60} minutes. "
+            "If you did not try to sign in, ignore this email.</p>")
+    async with ClientSession(timeout=None) as session:
+        if BREVO_API_KEY:
+            async with session.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={"api-key": BREVO_API_KEY, "Content-Type": "application/json", "Accept": "application/json"},
+                json={"sender": {"name": OTP_FROM_NAME, "email": OTP_FROM_EMAIL},
+                      "to": [{"email": email}], "subject": subject,
+                      "textContent": text, "htmlContent": html},
+            ) as r:
+                if r.status not in (200, 201):
+                    raise RuntimeError(f"Brevo HTTP {r.status}: {(await r.text())[:300]}")
+            return
+        async with session.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {RESEND_API_KEY}", "Content-Type": "application/json"},
+            json={"from": f"{OTP_FROM_NAME} <{OTP_FROM_EMAIL}>", "to": [email],
+                  "subject": subject, "text": text, "html": html},
+        ) as r:
+            if r.status not in (200, 201):
+                raise RuntimeError(f"Resend HTTP {r.status}: {(await r.text())[:300]}")
+
+def _rate_limited(key: str, limit: int, window: int) -> bool:
+    now = time.time()
+    hits = [t for t in otp_send_log[key] if now - t < window]
+    otp_send_log[key] = hits
+    if len(hits) >= limit:
+        return True
+    hits.append(now)
+    return False
+
+async def handle_otp_send(request: web.Request) -> web.Response:
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "JSON body required"}, status=400)
+    email = str(data.get("email") or "").strip().lower()
+    if not EMAIL_RE.match(email):
+        return web.json_response({"error": "Please enter a valid email address."}, status=400)
+    if not _otp_configured():
+        return web.json_response(
+            {"error": "Email code sending is not set up yet. Please try again later."},
+            status=503)
+    now = time.time()
+    prev = otp_store.get(email)
+    if prev and now - prev["last_sent"] < OTP_RESEND_COOLDOWN:
+        wait = int(OTP_RESEND_COOLDOWN - (now - prev["last_sent"])) + 1
+        return web.json_response(
+            {"error": f"Please wait {wait} seconds before asking for a new code.", "retryAfter": wait},
+            status=429)
+    ip = request.headers.get("X-Forwarded-For", request.remote or "?").split(",")[0].strip()
+    if _rate_limited("email:" + email, 5, 3600) or _rate_limited("ip:" + ip, 20, 3600):
+        return web.json_response(
+            {"error": "Too many codes requested. Please try again after some time."}, status=429)
+    code = f"{secrets.randbelow(900000) + 100000:06d}"
+    try:
+        await _send_otp_email(email, code)
+    except Exception as e:  # noqa: BLE001
+        return web.json_response(
+            {"error": "Could not send the code to your email. Please check the email and try again.",
+             "detail": str(e)[:200]}, status=502)
+    otp_store[email] = {"hash": _otp_hash(email, code), "expires": now + OTP_TTL_SECONDS,
+                        "attempts": 0, "last_sent": now}
+    # Code is only in the email - never in this response.
+    return web.json_response({"ok": True, "expiresIn": OTP_TTL_SECONDS,
+                              "resendAfter": OTP_RESEND_COOLDOWN})
+
+async def handle_otp_verify(request: web.Request) -> web.Response:
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "JSON body required"}, status=400)
+    email = str(data.get("email") or "").strip().lower()
+    code = re.sub(r"\D", "", str(data.get("code") or ""))
+    if not EMAIL_RE.match(email) or len(code) != 6:
+        return web.json_response({"error": "Please enter all 6 digits of the code."}, status=400)
+    rec = otp_store.get(email)
+    if not rec:
+        return web.json_response(
+            {"error": "This code is no longer valid. Tap Resend code for a new one."}, status=400)
+    if time.time() > rec["expires"]:
+        otp_store.pop(email, None)
+        return web.json_response(
+            {"error": "This code has expired. Tap Resend code for a new one."}, status=400)
+    if not hmac.compare_digest(rec["hash"], _otp_hash(email, code)):
+        rec["attempts"] += 1
+        left = OTP_MAX_ATTEMPTS - rec["attempts"]
+        if left <= 0:
+            otp_store.pop(email, None)
+            return web.json_response(
+                {"error": "Too many wrong tries. Tap Resend code for a new code.", "triesLeft": 0},
+                status=400)
+        return web.json_response(
+            {"error": f"Wrong code \u2014 {left} {'try' if left == 1 else 'tries'} left.",
+             "triesLeft": left}, status=400)
+    otp_store.pop(email, None)
+    # Signed session token (email + expiry), verified by signature only.
+    exp = int(time.time()) + 30 * 24 * 3600
+    payload = f"{email}.{exp}"
+    sig = hmac.new(_otp_secret(), payload.encode(), hashlib.sha256).hexdigest()
+    return web.json_response({"ok": True, "email": email, "token": f"{payload}.{sig}"})
+
 GUEST_DAILY_CHARS = int(os.environ.get("GUEST_DAILY_CHARS", "20000"))
 MAX_CHARS_PER_REQUEST = int(os.environ.get("MAX_CHARS_PER_REQUEST", "3000"))
 
@@ -189,6 +354,10 @@ async def handle_health(request: web.Request) -> web.Response:
             "ok": True,
             "mode": "azure-official" if (AZURE_KEY and AZURE_REGION) else "edge-test-unofficial",
             "voices": list(VOICES.keys()),
+            "otpEmailConfigured": _otp_configured(),
+            "paypal": {"email": PAYPAL_EMAIL, "currency": "USD",
+                       "plans": PAYPAL_PLANS,
+                       "paymentsRecorded": len(paypal_payments)},
         }
     )
 
@@ -206,8 +375,73 @@ async def handle_razorpay_webhook(request: web.Request) -> web.Response:
     if not hmac.compare_digest(signature, expected):
         return web.json_response({"error": "Bad signature"}, status=400)
     # TODO: parse event payment.captured / subscription.activated,
-    # find user by notes.user_id, set plan='unlimited', plan_until=+30 days in DB.
+    # find user by notes.user_id, set plan='starter' (50,000 chars) or
+    # 'unlimited' per amount paid, plan_until=+30 days in DB.
     return web.json_response({"ok": True})
+
+
+async def handle_paypal_ipn(request: web.Request) -> web.Response:
+    """PayPal IPN: PayPal posts here after a payment. We post the message
+    back to PayPal to verify it really came from PayPal, then check the
+    receiver, amount and status before recording the payment.
+    NOTE: recording only - auto-activating the buyer's plan needs the
+    database login (schema.sql); until then the seller sends the
+    activation code after seeing the payment (custom = buyer email)."""
+    body = await request.read()
+    try:
+        async with ClientSession(timeout=None) as session:
+            async with session.post(
+                PAYPAL_IPN_VERIFY_URL,
+                data=b"cmd=_notify-validate&" + body,
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            ) as r:
+                verdict = (await r.text()).strip()
+    except Exception as e:  # noqa: BLE001
+        print("PayPal IPN verify failed:", e)
+        return web.Response(status=500, text="verify failed")  # PayPal will retry
+    if verdict != "VERIFIED":
+        print("PayPal IPN rejected, verdict:", verdict)
+        return web.Response(status=400, text="invalid")
+    fields = {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace")).items()}
+    receiver = (fields.get("receiver_email") or fields.get("business") or "").strip().lower()
+    txn_id = fields.get("txn_id", "")
+    # The paid plan is identified by item_number; amount must match that plan
+    # ($10 starter-50000 / $20 unlimited-20), so a $10 payment can never
+    # be recorded as Unlimited.
+    paid_plan = PAYPAL_PLANS.get(fields.get("item_number", ""))
+    ok = (
+        receiver == PAYPAL_EMAIL.lower()
+        and fields.get("payment_status") == "Completed"
+        and fields.get("mc_currency") == "USD"
+        and paid_plan is not None
+        and fields.get("mc_gross") == paid_plan["amountUsd"]
+    )
+    if not ok:
+        print("PayPal IPN verified but not matching plan:", {
+            k: fields.get(k) for k in
+            ("receiver_email", "payment_status", "mc_currency", "mc_gross",
+             "item_number", "txn_id")})
+        return web.Response(status=200, text="ignored")
+    if txn_id and txn_id in paypal_seen_txn:
+        return web.Response(status=200, text="duplicate")
+    if txn_id:
+        paypal_seen_txn.add(txn_id)
+    record = {
+        "txn_id": txn_id,
+        "buyer_email": fields.get("payer_email", ""),
+        "account_email": fields.get("custom", ""),  # login email from the page
+        "amount_usd": fields.get("mc_gross", ""),
+        "item": fields.get("item_name", ""),
+        "item_number": fields.get("item_number", ""),
+        "plan": paid_plan["plan"],
+        "chars": paid_plan["chars"],  # 50000 for $10 plan, None = unlimited
+        "time": int(time.time()),
+    }
+    paypal_payments.append(record)
+    # TODO (selling): find user by account_email, set plan=record["plan"]
+    # ('starter' = 50,000 chars / 'unlimited') in DB.
+    print("PayPal payment verified:", record)
+    return web.Response(status=200, text="ok")
 
 
 async def handle_index(request: web.Request) -> web.FileResponse:
@@ -219,7 +453,10 @@ def main() -> None:
     app.router.add_get("/", handle_index)
     app.router.add_get("/api/health", handle_health)
     app.router.add_post("/api/tts", handle_tts)
+    app.router.add_post("/api/auth/otp/send", handle_otp_send)
+    app.router.add_post("/api/auth/otp/verify", handle_otp_verify)
     app.router.add_post("/api/payment/webhook", handle_razorpay_webhook)
+    app.router.add_post("/api/payment/paypal/ipn", handle_paypal_ipn)
     web.run_app(app, host="0.0.0.0", port=PORT)
 
 

@@ -12,3 +12,15 @@ services:
         sync: false
       - key: AZURE_SPEECH_REGION
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: OTP_FROM_EMAIL
+        sync: false
+      - key: OTP_SECRET
+        sync: false
+      - key: PAYPAL_EMAIL
+        value: "mdsalium82@gmail.com"
+      - key: PAYPAL_STARTER_USD
+        value: "10.00"
+      - key: PAYPAL_UNLIMITED_USD
+        value: "20.00"
