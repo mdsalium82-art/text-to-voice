@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="app-build" content="2026-12-21-newtext2">
 <meta name="color-scheme" content="light dark">
 <script>
   // Start in the phone/computer's own mode; Settings can switch it after that.
@@ -597,6 +598,40 @@
   .plan-badge{flex:none;border-radius:999px;padding:6px 13px;font-size:13.5px;font-weight:700;
     background:var(--indigo-soft);color:var(--indigo-dark);text-transform:capitalize}
   .plan-badge.paid{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff}
+  .plan-badge.disabled{background:#fee2e2;color:#b91c1c}
+  .owner-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:none}
+  .owner-controls select{font:inherit;font-size:14px;font-weight:600;padding:9px 10px;
+    border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+  .owner-controls button{font:inherit;font-size:14px;font-weight:700;cursor:pointer;
+    padding:9px 14px;border-radius:10px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink)}
+  .owner-controls button.activate{background:linear-gradient(135deg,#8b5cf6,#6d28d9);
+    border-color:transparent;color:#fff}
+  .owner-controls button.disable{color:#b91c1c;border-color:#fecaca}
+  .owner-controls button.enable{color:#15803d;border-color:#bbf7d0}
+  .owner-controls button:disabled{opacity:.55;cursor:wait}
+  .owner-user{cursor:pointer}
+  .owner-user-panel{margin-top:16px;background:var(--card);border:1.5px solid var(--line);
+    border-radius:18px;padding:18px;text-align:left}
+  .owner-user-panel h3{margin:14px 0 2px;overflow-wrap:anywhere}
+  .owner-user-sub{color:var(--muted);font-size:14px;line-height:1.5}
+  .owner-switch-row{display:flex;align-items:center;justify-content:space-between;
+    gap:14px;padding:14px 0;border-top:1px solid var(--line);margin-top:12px}
+  .owner-switch{flex:none;width:64px;height:36px;border-radius:999px;border:none;cursor:pointer;
+    background:#cbd5e1;position:relative;transition:background .18s ease}
+  .owner-switch span{position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;
+    background:#fff;transition:left .18s ease;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+  .owner-switch[aria-checked="true"]{background:linear-gradient(135deg,#8b5cf6,#6d28d9)}
+  .owner-switch[aria-checked="true"] span{left:32px}
+  .owner-switch:disabled{opacity:.45;cursor:not-allowed}
+  .owner-plan-fieldset{border:none;margin:6px 0 14px;padding:0;display:grid;gap:10px}
+  .owner-plan-fieldset legend{font-weight:700;margin-bottom:8px}
+  .owner-plan-option{display:flex;gap:12px;align-items:center;cursor:pointer;
+    border:1.5px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--card)}
+  .owner-plan-option:has(input:checked){border-color:#7c3aed;
+    box-shadow:0 0 0 2px rgba(124,58,237,.25)}
+  .owner-plan-option input{width:20px;height:20px;accent-color:#7c3aed;flex:none}
+  .owner-plan-option span span{color:var(--muted);font-size:14px}
   @media (max-width:980px){
     .dash-overview{grid-template-columns:1fr 1fr}
     .dash-card.welcome{grid-column:1/-1}
@@ -1431,9 +1466,50 @@
             <button type="button" class="btn primary" id="ownerApply">Apply Settings</button>
             <p class="pay-status" id="ownerApplyStatus" role="status" aria-live="polite"></p>
             <div class="owner-users">
-              <h3>Recent Users &amp; Subscriptions</h3>
+              <h3>Users &amp; Subscriptions — activate plan, disable or enable account</h3>
               <p class="pay-status" id="ownerUsersStatus" role="status" aria-live="polite"></p>
               <div id="ownerUsersList"></div>
+              <section class="owner-user-panel" id="ownerUserPanel" hidden
+                       aria-label="User control panel">
+                <button type="button" class="btn" id="ownerUserBack">← Back to users</button>
+                <h3 id="ownerUserTitle">User</h3>
+                <p class="owner-user-sub" id="ownerUserSub"></p>
+                <div class="owner-switch-row">
+                  <span><strong>Account</strong><br>
+                    <span class="owner-user-sub" id="ownerAccountState">On</span></span>
+                  <button type="button" class="owner-switch" id="ownerAccountToggle"
+                          role="switch" aria-checked="true"
+                          aria-label="Account on or off"><span></span></button>
+                </div>
+                <fieldset class="owner-plan-fieldset">
+                  <legend>Plan</legend>
+                  <label class="owner-plan-option">
+                    <input type="radio" name="ownerPlan" value="free">
+                    <span><strong>Free</strong><br><span>1,500 characters</span></span>
+                  </label>
+                  <label class="owner-plan-option">
+                    <input type="radio" name="ownerPlan" value="starter">
+                    <span><strong>Starter</strong><br><span>50,000 characters</span></span>
+                  </label>
+                  <label class="owner-plan-option">
+                    <input type="radio" name="ownerPlan" value="unlimited">
+                    <span><strong>Unlimited</strong><br><span>No character limit</span></span>
+                  </label>
+                </fieldset>
+                <div class="owner-grid">
+                  <div class="field">
+                    <label for="ownerPlanStart">Plan start date</label>
+                    <input type="date" id="ownerPlanStart">
+                  </div>
+                  <div class="field">
+                    <label for="ownerPlanEnd">Plan end date</label>
+                    <input type="date" id="ownerPlanEnd">
+                  </div>
+                </div>
+                <p class="owner-user-sub" id="ownerPlanDuration"></p>
+                <button type="button" class="btn primary" id="ownerUserSave">Save</button>
+                <p class="pay-status" id="ownerUserSaveStatus" role="status" aria-live="polite"></p>
+              </section>
             </div>
             <p class="auth-note" style="text-align:left">Settings apply to this session. To make them
                permanent for everyone, share the UPI ID, price and PIN and they will be built into the page.</p>
@@ -1676,6 +1752,7 @@
   // instruction) afterwards, the old audio is stale: Play must generate
   // the NEW text instead of replaying the previous recording.
   var generatedSnapshot = null, pendingAutoPlay = false;
+  var makeBusy = false, pendingRegen = false;  // Generate pressed while busy
   var audio = new Audio();
   audio.preload = "auto";
 
@@ -3184,6 +3261,187 @@
       $("ownerStatus").className = "pay-status err";
     });
   });
+  function ownerUpdateUser(email, action, plan, btn){
+    var status = $("ownerUsersStatus");
+    var token = "";
+    try { token = localStorage.getItem("aiVoiceToken") || ""; } catch(e){}
+    if (btn) btn.disabled = true;
+    status.textContent = "Updating " + email + "…";
+    status.className = "pay-status";
+    fetch("/api/owner/users/update", {
+      method: "POST",
+      headers: {"Content-Type": "application/json",
+                "Authorization": "Bearer " + token},
+      body: JSON.stringify({email: email, action: action, plan: plan || ""})
+    }).then(function(r){
+      return r.json().then(function(d){ return {ok: r.ok, d: d}; });
+    }).then(function(res){
+      if (!res.ok){
+        if (btn) btn.disabled = false;
+        status.textContent = (res.d && res.d.error) ||
+          "Could not update this user. Try again.";
+        status.className = "pay-status err";
+        return;
+      }
+      var u = (res.d && res.d.user) || {};
+      status.textContent = email + " updated ✅ Plan: " + (u.plan || plan) +
+        (u.disabled ? " · Account disabled" : " · Account active");
+      status.className = "pay-status ok";
+      loadOwnerUsers();
+    }).catch(function(){
+      if (btn) btn.disabled = false;
+      status.textContent = "Could not update this user. Check your internet.";
+      status.className = "pay-status err";
+    });
+  }
+  // ---- User control panel: click a user -> On/Off, plan, dates, Save ----
+  var ownerPanelUser = null, ownerPanelOn = true;
+  function ownerPanelPlan(){
+    var checked = document.querySelector(
+      'input[name="ownerPlan"]:checked');
+    return checked ? checked.value : "free";
+  }
+  function ownerPanelRefresh(){
+    var toggle = $("ownerAccountToggle");
+    toggle.setAttribute("aria-checked", ownerPanelOn ? "true" : "false");
+    $("ownerAccountState").textContent = ownerPanelUser && ownerPanelUser.isOwner
+      ? "On — owner account is always on and Unlimited"
+      : ownerPanelOn ? "On — user can log in and generate voice"
+                     : "Off — user cannot log in or generate voice";
+    var plan = ownerPanelPlan();
+    var paid = plan !== "free";
+    $("ownerPlanStart").disabled = !paid;
+    $("ownerPlanEnd").disabled = !paid;
+    var startVal = $("ownerPlanStart").value, endVal = $("ownerPlanEnd").value;
+    var text = "";
+    if (paid && startVal && endVal){
+      var days = Math.round(
+        (Date.parse(endVal) - Date.parse(startVal)) / 86400000);
+      var left = Math.ceil((Date.parse(endVal) - Date.now()) / 86400000);
+      text = days > 0
+        ? "Plan for " + days + " days · " +
+          (left > 0 ? left + " days left" : "expired")
+        : "End date must be after the start date.";
+    } else if (!paid) {
+      text = "Free plan has no start or end date.";
+    }
+    $("ownerPlanDuration").textContent = text;
+  }
+  function openOwnerUserPanel(u){
+    ownerPanelUser = u;
+    ownerPanelOn = !u.disabled;
+    $("ownerUserTitle").textContent = (u.name || "") + " — " + (u.email || "");
+    $("ownerUserSub").textContent =
+      "Login: " + (u.provider || "email") +
+      (u.createdAt ? " · Joined " + String(u.createdAt).slice(0, 10) : "") +
+      (u.lastLoginAt ? " · Last login " +
+        String(u.lastLoginAt).slice(0, 10) : "");
+    document.querySelectorAll('input[name="ownerPlan"]').forEach(function(r){
+      r.checked = r.value === (u.isOwner ? "unlimited" : (u.plan || "free"));
+      r.disabled = !!u.isOwner;
+    });
+    var toDateInput = function(v){
+      return v ? String(v).slice(0, 10) : "";
+    };
+    $("ownerPlanStart").value = toDateInput(u.planStartedAt);
+    $("ownerPlanEnd").value = toDateInput(u.planUntil);
+    if (!u.isOwner && (u.plan || "free") !== "free" &&
+        !$("ownerPlanStart").value){
+      var today = new Date(), end = new Date(Date.now() + 30 * 86400000);
+      $("ownerPlanStart").value = today.toISOString().slice(0, 10);
+      $("ownerPlanEnd").value = end.toISOString().slice(0, 10);
+    }
+    $("ownerAccountToggle").disabled = !!u.isOwner;
+    $("ownerUserSave").disabled = !!u.isOwner;
+    $("ownerUserSaveStatus").textContent = "";
+    $("ownerUsersList").hidden = true;
+    $("ownerUserPanel").hidden = false;
+    ownerPanelRefresh();
+    $("ownerUserPanel").scrollIntoView({behavior: "smooth", block: "start"});
+  }
+  $("ownerUserBack").addEventListener("click", function(){
+    $("ownerUserPanel").hidden = true;
+    $("ownerUsersList").hidden = false;
+    ownerPanelUser = null;
+  });
+  $("ownerAccountToggle").addEventListener("click", function(){
+    if (!ownerPanelUser || ownerPanelUser.isOwner) return;
+    ownerPanelOn = !ownerPanelOn;
+    ownerPanelRefresh();
+  });
+  document.querySelectorAll('input[name="ownerPlan"]').forEach(function(r){
+    r.addEventListener("change", function(){
+      if (r.value !== "free" && r.checked && !$("ownerPlanStart").value){
+        $("ownerPlanStart").value = new Date().toISOString().slice(0, 10);
+        $("ownerPlanEnd").value =
+          new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      }
+      ownerPanelRefresh();
+    });
+  });
+  $("ownerPlanStart").addEventListener("change", ownerPanelRefresh);
+  $("ownerPlanEnd").addEventListener("change", ownerPanelRefresh);
+  $("ownerUserSave").addEventListener("click", function(){
+    if (!ownerPanelUser || ownerPanelUser.isOwner) return;
+    var btn = $("ownerUserSave"), status = $("ownerUserSaveStatus");
+    var plan = ownerPanelPlan();
+    var startVal = $("ownerPlanStart").value, endVal = $("ownerPlanEnd").value;
+    if (plan !== "free" && startVal && endVal &&
+        Date.parse(endVal) <= Date.parse(startVal)){
+      status.textContent = "End date must be after the start date.";
+      status.className = "pay-status err";
+      return;
+    }
+    if (!ownerPanelOn && !ownerPanelUser.disabled && !window.confirm(
+        "Turn off " + ownerPanelUser.email + "? They will not be able " +
+        "to log in or generate voice until you turn the account on."))
+      return;
+    var token = "";
+    try { token = localStorage.getItem("aiVoiceToken") || ""; } catch(e){}
+    btn.disabled = true;
+    status.textContent = "Saving…";
+    status.className = "pay-status";
+    fetch("/api/owner/users/update", {
+      method: "POST",
+      headers: {"Content-Type": "application/json",
+                "Authorization": "Bearer " + token},
+      body: JSON.stringify({
+        email: ownerPanelUser.email, action: "save", plan: plan,
+        disabled: !ownerPanelOn,
+        planStartedAt: plan === "free" ? "" : startVal,
+        planUntil: plan === "free" ? "" : endVal
+      })
+    }).then(function(r){
+      return r.json().then(function(d){ return {ok: r.ok, d: d}; });
+    }).then(function(res){
+      btn.disabled = false;
+      if (!res.ok){
+        status.textContent = (res.d && res.d.error) ||
+          "Could not save. Try again.";
+        status.className = "pay-status err";
+        return;
+      }
+      var u = (res.d && res.d.user) || {};
+      ownerPanelUser.plan = u.plan || plan;
+      ownerPanelUser.disabled = !!u.disabled;
+      ownerPanelUser.planStartedAt = u.planStartedAt || null;
+      ownerPanelUser.planUntil = u.planUntil || null;
+      status.textContent = "Saved ✅ " + ownerPanelUser.email +
+        " · Plan: " + ownerPanelUser.plan +
+        " · Account " + (ownerPanelUser.disabled ? "Off" : "On") +
+        (ownerPanelUser.planStartedAt
+          ? " · " + String(ownerPanelUser.planStartedAt).slice(0, 10) +
+            " to " + String(ownerPanelUser.planUntil || "").slice(0, 10)
+          : "");
+      status.className = "pay-status ok";
+      loadOwnerUsers();
+      $("ownerUsersList").hidden = true;  // stay on the panel after save
+    }).catch(function(){
+      btn.disabled = false;
+      status.textContent = "Could not save. Check your internet.";
+      status.className = "pay-status err";
+    });
+  });
   function loadOwnerUsers(){
     var status = $("ownerUsersStatus"), list = $("ownerUsersList");
     var token = "";
@@ -3204,7 +3462,7 @@
           status.className = "pay-status err";
           return;
         }
-        var users = (res.d && (res.d.recentUsers || res.d.users)) || [];
+        var users = (res.d && (res.d.users || res.d.recentUsers)) || [];
         var summary = (res.d && res.d.summary) || {};
         $("statTotalUsers").textContent =
           summary.totalUsers + (summary.capped ? "+" : "");
@@ -3221,20 +3479,56 @@
           var title = document.createElement("strong");
           title.textContent = (u.name || "") + " — " + (u.email || "");
           var detail = document.createElement("span");
-          detail.textContent = "Plan: " + (u.plan || "free") +
-            (u.planUntil ? " until " + String(u.planUntil).slice(0, 10) : "") +
+          var fmtDate = function(v){
+            if (!v) return "";
+            var dt = new Date(v);
+            return isNaN(dt) ? String(v).slice(0, 10)
+              : dt.toLocaleDateString("en-GB",
+                  {day: "numeric", month: "short", year: "numeric"});
+          };
+          var planDates = "";
+          if (u.planStartedAt || u.planUntil){
+            var startMs = u.planStartedAt ? Date.parse(u.planStartedAt) : NaN;
+            var endMs = u.planUntil ? Date.parse(u.planUntil) : NaN;
+            var days = (!isNaN(startMs) && !isNaN(endMs))
+              ? Math.round((endMs - startMs) / 86400000) : null;
+            var leftDays = !isNaN(endMs)
+              ? Math.ceil((endMs - Date.now()) / 86400000) : null;
+            planDates =
+              (u.planStartedAt ? " · Plan taken: " + fmtDate(u.planStartedAt) : "") +
+              (days !== null ? " · " + days + " days" : "") +
+              (u.planUntil ? " · Ends: " + fmtDate(u.planUntil) : "") +
+              (leftDays !== null
+                ? (leftDays > 0 ? " (" + leftDays + " days left)"
+                                 : " (expired)") : "");
+          }
+          detail.textContent = "Plan: " + (u.plan || "free") + planDates +
             " · Login: " + (u.provider || "email") +
-            (u.createdAt ? " · Joined " + String(u.createdAt).slice(0, 10) : "");
+            (u.createdAt ? " · Joined " + fmtDate(u.createdAt) : "") +
+            (u.lastLoginAt ? " · Last login " + fmtDate(u.lastLoginAt) : "");
           var left = document.createElement("div");
           left.appendChild(title);
           left.appendChild(detail);
           var badge = document.createElement("span");
-          badge.className = "plan-badge" +
-            (u.plan === "starter" || u.plan === "unlimited" ? " paid" : "");
-          badge.textContent = u.plan === "starter" ? "50,000 Plan" :
+          badge.className = "plan-badge" + (u.disabled ? " disabled" :
+            (u.plan === "starter" || u.plan === "unlimited" ? " paid" : ""));
+          badge.textContent = u.disabled ? "Disabled" :
+            u.plan === "starter" ? "50,000 Plan" :
             u.plan === "unlimited" ? "Unlimited" : "Free";
           row.appendChild(left);
           row.appendChild(badge);
+          var manageBtn = document.createElement("button");
+          manageBtn.type = "button";
+          manageBtn.className = "btn";
+          manageBtn.textContent = "Manage ›";
+          manageBtn.setAttribute("aria-label",
+            "Open controls for " + (u.email || ""));
+          manageBtn.addEventListener("click", function(ev){
+            ev.stopPropagation();
+            openOwnerUserPanel(u);
+          });
+          row.appendChild(manageBtn);
+          row.addEventListener("click", function(){ openOwnerUserPanel(u); });
           list.appendChild(row);
         });
       })
@@ -3278,6 +3572,15 @@
   textEl.addEventListener("input", function(){
     updateCount();
     updateVoiceNote();
+    // The moment the text changes, the old recording must stop speaking —
+    // otherwise it sounds as if the new text was ignored.
+    if (parts.length && voiceIsStale()){
+      if (playing) stopAudio();
+      audio.removeAttribute("src");
+      try { audio.load(); } catch (e) {}
+      loadedIndex = -1;
+    }
+    if (previewKey || previewLoadingKey) stopPreview();
     refreshStaleUi();
   });
   updateCount();
@@ -3318,6 +3621,8 @@
   function stopPreview(){
     previewGen++;
     previewAudio.pause();
+    previewAudio.removeAttribute("src");
+    try { previewAudio.load(); } catch (e) {}
     previewLocalGen++;
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     previewKey = null;
@@ -3426,6 +3731,7 @@
     if (dashboardCustomPending()){
       ++previewGen;
       stopPreview();
+      stopAudio();  // old generated audio must not keep speaking
       selectVoice(index, true);
       pendingAutoPlay = true;
       setStatus("Generating your text in " + voice.name + " voice, please wait…");
@@ -4282,10 +4588,16 @@
     var ctrl = ("AbortController" in window) ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function(){ ctrl.abort(); },
                                  Math.max(timeoutMs || 30000, 90000)) : null;
-    return fetch("/api/tts", {
+    var authToken = "";
+    try { authToken = localStorage.getItem("aiVoiceToken") || ""; } catch(e){}
+    return fetch("/api/tts?r=" + Date.now() + "-" +
+        Math.random().toString(36).slice(2), {
       method: "POST",
       cache: "no-store",
-      headers: { "Content-Type": "application/json" },
+      headers: authToken
+        ? { "Content-Type": "application/json",
+            "Authorization": "Bearer " + authToken }
+        : { "Content-Type": "application/json" },
       body: JSON.stringify({
         text: text,
         voice: voiceId,
@@ -4489,8 +4801,10 @@
       return;
     }
     waiting = false;
-    if (loadedIndex !== cur){
-      audio.src = part.blobUrl || part.remoteUrl;
+    var partSrc = part.blobUrl || part.remoteUrl;
+    if (loadedIndex !== cur || audio.getAttribute("src") !== partSrc){
+      audio.src = partSrc;
+      try { audio.load(); } catch (e) {}
       loadedIndex = cur;
     }
     applyRate();
@@ -4528,9 +4842,22 @@
   });
 
   playBtn.addEventListener("click", function(){
+    if (makeBusy){
+      // Still generating: queue the current (possibly edited) text and
+      // play it when ready — never fall back to the previous recording.
+      pendingAutoPlay = true;
+      if (generatedSnapshot !== currentGenSnapshot()) pendingRegen = true;
+      stopAudio();
+      setStatus("Generating your text, please wait…");
+      return;
+    }
     if (voiceIsStale()){
       // Text/settings changed since this audio was made: generate the
       // NEW text and play it — do not replay the old recording.
+      stopAudio();
+      audio.removeAttribute("src");
+      try { audio.load(); } catch (e) {}
+      loadedIndex = -1;
       pendingAutoPlay = true;
       setStatus("Generating your new text, please wait…");
       makeBtn.click();
@@ -4546,6 +4873,8 @@
     parts.forEach(function(p){ if (p.blobUrl) URL.revokeObjectURL(p.blobUrl); });
     parts = []; localChunks = []; localVoice = null;
     engine = null; cur = 0; loadedIndex = -1;
+    audio.removeAttribute("src");
+    try { audio.load(); } catch (e) {}
     updatePlayerDuration(null, false, false);
   }
   delBtn.addEventListener("click", function(){
@@ -4553,6 +4882,7 @@
     generating = false;
     generatedSnapshot = null;
     pendingAutoPlay = false;
+    pendingRegen = false;
     stopAudio();
     clearParts();
     audio.removeAttribute("src"); audio.load();
@@ -4639,8 +4969,25 @@
   }
 
   makeBtn.addEventListener("click", function(){
+    // Pressed again while the previous text is still generating (the user
+    // edited the text meanwhile): queue it — the NEW text generates next
+    // instead of the click being lost and the old text speaking.
+    if (makeBusy){
+      if (generatedSnapshot === currentGenSnapshot()){
+        setStatus("Generating your text, please wait…");
+        return;
+      }
+      pendingRegen = true;
+      stopAudio(); stopPreview();
+      audio.removeAttribute("src");
+      try { audio.load(); } catch (e) {}
+      loadedIndex = -1;
+      setStatus("New text noted — generating it next, please wait…");
+      return;
+    }
     var autoPlay = pendingAutoPlay;
     pendingAutoPlay = false;
+    stopAudio(); stopPreview();
     if (!currentUser){ pendingView = "generator"; showAuth("login"); return; }
     var raw = textEl.value.trim();
     if (!raw){ setStatus("Enter some text first.", "err"); textEl.focus(); return; }
@@ -4665,7 +5012,10 @@
     barFill.style.width = "0";
     playerTitle.textContent = "Generating voice…";
     playerCard.classList.add("show");
-    makeBtn.disabled = true;
+    // Not disabled: a click during generation must register so the edited
+    // text can queue (see makeBusy above).
+    makeBusy = true;
+    makeBtn.textContent = "Generating…";
     var styleSnap = instructionStyle || parseInstruction("");
     appliedStyle = styleSnap;
     breaksOk = true;
@@ -4735,7 +5085,8 @@
       updateVoiceNote();
       playerCard.scrollIntoView({behavior:"smooth", block:"nearest"});
       generateRest(id, styleSnap);
-      if (autoPlay) playPart(0);
+      if (voiceIsStale() || pendingRegen) refreshStaleUi();
+      else if (autoPlay || pendingAutoPlay){ pendingAutoPlay = false; playPart(0); }
     }).catch(function(){
       if (id !== genId) return null;
       return ensureVoices().then(function(){
@@ -4767,10 +5118,18 @@
         updateMeta();
         updateVoiceNote();
         playerCard.scrollIntoView({behavior:"smooth", block:"nearest"});
-        if (autoPlay) playPart(0);
+        if (voiceIsStale() || pendingRegen) refreshStaleUi();
+      else if (autoPlay || pendingAutoPlay){ pendingAutoPlay = false; playPart(0); }
       });
     }).then(function(){
-      if (id === genId) makeBtn.disabled = false;
+      makeBusy = false;
+      makeBtn.textContent = "Generate Voice";
+      if (pendingRegen && id === genId){
+        pendingRegen = false;
+        makeBtn.click();  // generate the edited text now
+      } else {
+        pendingRegen = false;
+      }
     });
   });
 
@@ -4907,6 +5266,7 @@
   guestAudio.preload = "auto";
   var guestKey = null, guestLoadingKey = null, guestGen = 0, guestQueue = [];
   var guestPlayingCustomKey = null;  // lang:voice:text now playing/loading
+  var guestDirty = false;  // text edited after a listen: offer the new line
   var guestTextEl = $("guestText"), guestStatusEl = $("guestStatus"),
       guestListenBtn = $("guestListen"), guestGrid = $("guestVoiceGrid");
 
@@ -4944,7 +5304,8 @@
     guestListenBtn.textContent = customActive
       ? (guestCustomKeyNow() !== guestPlayingCustomKey
           ? "▶ Listen to New Text" : "⏸ Stop")
-      : (left > 0 ? "▶ Listen Free" : "Log In to Continue Free");
+      : (left > 0 ? (guestDirty ? "▶ Listen to New Text" : "▶ Listen Free")
+                  : "Log In to Continue Free");
   }
   function updateGuestIcons(){
     if (!guestGrid) return;
@@ -4963,6 +5324,8 @@
     guestGen++;
     guestQueue = [];
     guestAudio.pause();
+    guestAudio.removeAttribute("src");
+    try { guestAudio.load(); } catch (e) {}
     if ("speechSynthesis" in window && guestKey) speechSynthesis.cancel();
     guestKey = null;
     guestLoadingKey = null;
@@ -5188,6 +5551,7 @@
       return false;
     }
     stopGuest();
+    guestDirty = false;
     var voice = VOICES[guestLang][guestVoiceIndex];
     guestPlayingCustomKey = guestCustomKeyNow();
     guestStatus("Making your voice, please wait…");
@@ -5250,8 +5614,12 @@
     updateGuestMeta();
     updateGuestVoiceLabel();
     if ((guestKey === "custom" || guestLoadingKey === "custom") &&
-        guestCustomKeyNow() !== guestPlayingCustomKey)
+        guestCustomKeyNow() !== guestPlayingCustomKey){
+      stopGuest();  // old line must not keep speaking over the new text
+      guestDirty = true;
+      updateGuestMeta();
       guestStatus("Text changed — press ▶ Listen to New Text to hear the new line.");
+    }
   });
   guestListenBtn.addEventListener("click", function(){
     var raw = guestTextEl.value.trim();
@@ -5296,6 +5664,28 @@
     if (currentUser) showDash("plans"); else showAuth("login");
   }
 })();
+</script>
+<script>
+  // Stale-page guard: if this page came from an old browser cache and the
+  // server has a newer build, reload once onto the fresh page (cache-busted
+  // URL), so fixes actually reach the user without a hard refresh.
+  (function(){
+    try {
+      var meta = document.querySelector('meta[name="app-build"]');
+      var mine = meta ? meta.getAttribute("content") : "";
+      fetch("/api/health", { cache: "no-store" })
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(h){
+          if (!h || !h.build || h.build === mine) return;
+          var flag = "aiVoiceReloadedForBuild";
+          if (sessionStorage.getItem(flag) === h.build) return;
+          sessionStorage.setItem(flag, h.build);
+          var url = location.pathname + "?v=" + encodeURIComponent(h.build);
+          location.replace(url);
+        })
+        .catch(function(){});
+    } catch (e) {}
+  })();
 </script>
 </body>
 </html>
