@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-build" content="2026-12-21-history-play1">
+<meta name="app-build" content="2026-12-21-voices15">
 <meta name="color-scheme" content="light dark">
 <script>
   // Start in the phone/computer's own mode; Settings can switch it after that.
@@ -109,7 +109,7 @@
   }
   .seg button[aria-pressed="true"]{background:var(--black);color:var(--bg)}
   .voice-artists{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
-  .voice-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:8px}
+  .voice-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:8px}
   .voice-card{
     border:1.5px solid var(--line);border-radius:16px;padding:10px;
     background:var(--card);display:flex;flex-direction:row;align-items:center;gap:10px;
@@ -129,6 +129,7 @@
   .hue-pink{background:radial-gradient(circle at 32% 28%,#f3cdd9,#e29bb6 58%,#c96a92)}
   .hue-peach{background:radial-gradient(circle at 32% 28%,#f9dcc4,#f2b183 58%,#e07f4a)}
   .hue-green{background:radial-gradient(circle at 32% 28%,#d3e6bd,#a3c47c 58%,#71984c)}
+  .hue-purple{background:radial-gradient(circle at 32% 28%,#e3d3ff,#b18cff 58%,#7c3aed)}
   .voice-select{
     border:0;background:none;cursor:pointer;font:inherit;color:var(--ink);
     text-align:left;padding:2px 0;width:auto;flex:1;min-width:0;
@@ -1091,7 +1092,7 @@
       </div>
       <div class="feature">
         <span class="fic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M7 7v10M17 7v10M3 10v4M21 10v4"/></svg></span>
-        <div><h3>Multiple Voices</h3><p>Four voices per language — two female and two male, 12 in total.</p></div>
+        <div><h3>Multiple Voices</h3><p>Five voices per language — natural female and male voices, 15 in total.</p></div>
       </div>
       <div class="feature">
         <span class="fic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg></span>
@@ -1868,7 +1869,9 @@
       { name: "Prabhat", gender: "male", place: "Male voice • India", hue: "peach",
         id: "en-IN, PrabhatNeural", fallback: "en-US, GuyNeural" },
       { name: "Guy", gender: "male", place: "Male voice • USA", hue: "green",
-        id: "en-US, GuyNeural", fallback: "en-IN, PrabhatNeural" }
+        id: "en-US, GuyNeural", fallback: "en-IN, PrabhatNeural" },
+      { name: "Sonia", gender: "female", place: "Female voice • UK", hue: "purple",
+        id: "en-GB, SoniaNeural", fallback: "en-US, AriaNeural" }
     ],
     bn: [
       { name: "Tanisha",  gender: "female", place: "Female voice • India",     hue: "blue",
@@ -1878,7 +1881,10 @@
       { name: "Bashkar", gender: "male",   place: "Male voice • India",     hue: "peach",
         bnName: "ভাস্কর", id: "bn-IN, BashkarNeural",  fallback: "bn-BD, PradeepNeural" },
       { name: "Pradeep", gender: "male",   place: "Male voice • Bangladesh", hue: "green",
-        bnName: "প্রদীপ", id: "bn-BD, PradeepNeural",  fallback: "bn-IN, BashkarNeural" }
+        bnName: "প্রদীপ", id: "bn-BD, PradeepNeural",  fallback: "bn-IN, BashkarNeural" },
+      { name: "Mou", gender: "female", place: "Female voice • warm tone", hue: "purple",
+        bnName: "মৌ", pitchHz: -8,
+        id: "bn-IN, TanishaaNeural", fallback: "bn-BD, NabanitaNeural" }
     ],
     hi: [
       { name: "Swara", gender: "female", place: "Female voice • India", hue: "blue",
@@ -1892,7 +1898,10 @@
         id: "hi-IN, MadhurNeural", fallback: "hi-IN, MadhurNeural" },
       { name: "Arjun", gender: "male",   place: "Male voice • second tone", hue: "green",
         hiName: "अर्जुन", pitchHz: -16,
-        id: "hi-IN, MadhurNeural", fallback: "hi-IN, MadhurNeural" }
+        id: "hi-IN, MadhurNeural", fallback: "hi-IN, MadhurNeural" },
+      { name: "Kavita", gender: "female", place: "Female voice • warm tone", hue: "purple",
+        hiName: "कविता", pitchHz: -10,
+        id: "hi-IN, SwaraNeural", fallback: "hi-IN, SwaraNeural" }
     ]
   };
   var LANG_NAMES = { en: "English", bn: "Bangla", hi: "Hindi" };
@@ -1922,7 +1931,7 @@
     if (samplePromises[key]) return samplePromises[key];
     samplePromises[key] = fetch("/api/sample?lang=" + encodeURIComponent(lg) +
         "&voice=" + encodeURIComponent(voice.name) +
-        "&v=3",
+        "&v=4",
         { cache: "force-cache" })
       .then(function(r){
         if (!r.ok) throw new Error("sample " + r.status);
@@ -1940,7 +1949,7 @@
     return samplePromises[key];
   }
   function preloadSamples(lg){
-    // Sequential, quiet background preload of this language's 4 artists.
+    // Sequential, quiet background preload of this language's 5 artists.
     var chain = Promise.resolve();
     VOICES[lg].forEach(function(voice){
       chain = chain.then(function(){
