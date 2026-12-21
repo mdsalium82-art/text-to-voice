@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Voice — Bangla &amp; Hindi Text to Voice</title>
+<meta name="description" content="Natural Bangla and Hindi male and female voices. Listen free, log in for long text and MP3 download.">
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,Arial,sans-serif;background:linear-gradient(160deg,#2a0a5e,#6d28d9);color:#fff;min-height:100vh}
+  .wrap{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:34px;margin:12px 0 4px} p.sub{opacity:.85;margin:0 0 20px}
+  .card{background:rgba(255,255,255,.96);color:#1f1633;border-radius:18px;padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+  textarea{width:100%;min-height:130px;border:1px solid #ddd;border-radius:12px;padding:12px;font-size:17px}
+  .voices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+  .voice{border:2px solid #e5e0f5;border-radius:14px;padding:12px;cursor:pointer;background:#faf8ff;transition:transform .15s,border-color .15s}
+  .voice:hover{transform:translateY(-2px)} .voice.sel{border-color:#7c3aed;background:#f1eaff}
+  .voice b{display:block;font-size:17px} .voice span{font-size:13px;color:#6b6285}
+  button{background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:0;border-radius:12px;padding:14px 22px;font-size:17px;cursor:pointer;transition:transform .15s}
+  button:hover{transform:translateY(-2px)} button:active{transform:scale(.97)} button:disabled{opacity:.6}
+  audio{width:100%;margin-top:14px} .msg{margin-top:10px;font-size:14px;color:#b91c1c;min-height:18px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px}
+  a.dl{display:none;background:#111827;color:#fff;text-decoration:none;border-radius:12px;padding:14px 18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AI Voice</h1>
+  <p class="sub">Natural Bangla &amp; Hindi voices — male and female. Works in every browser.</p>
+  <div class="card">
+    <div class="voices" id="voices"></div>
+    <textarea id="text" placeholder="Type Bangla or Hindi text here...">এক গ্রামে একটা চালাক শিয়াল থাকত। সে প্রতিদিন মুরগির খামারের পাশ দিয়ে ঘুরে বেড়াত আর ভাবত, আজ কীভাবে মুরগি ধরব।</textarea>
+    <div class="row">
+      <button id="go">Generate Voice</button>
+      <a class="dl" id="dl" download="voice.mp3">Save MP3</a>
+    </div>
+    <audio id="player" controls></audio>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+<script>
+var VOICES=[
+ ["Tanisha","Bangla • Female"],["Nabanita","Bangla • Female"],
+ ["Bashkar","Bangla • Male"],["Pradeep","Bangla • Male"],
+ ["Swara","Hindi • Female"],["Anjali","Hindi • Female"],
+ ["Madhur","Hindi • Male"],["Arjun","Hindi • Male"]];
+var SAMPLE={"Tanisha":"আমি তনিশা, বাংলায় কথা বলছি।","Nabanita":"আমি নবনীতা, বাংলায় কথা বলছি।",
+ "Bashkar":"আমি ভাস্কর, বাংলায় কথা বলছি।","Pradeep":"আমি প্রদীপ, বাংলায় কথা বলছি।",
+ "Swara":"मैं स्वरा हूँ, हिंदी में बोल रही हूँ।","Anjali":"मैं अंजली हूँ, हिंदी में बोल रही हूँ।",
+ "Madhur":"मैं मधुर हूँ, हिंदी में बोल रहा हूँ।","Arjun":"मैं अर्जुन हूँ, हिंदी में बोल रहा हूँ।"};
+var selected="Bashkar", box=document.getElementById("voices");
+VOICES.forEach(function(v){
+  var d=document.createElement("div"); d.className="voice"+(v[0]===selected?" sel":"");
+  d.innerHTML="<b>"+v[0]+"</b><span>"+v[1]+" • tap to listen</span>";
+  d.onclick=function(){ selected=v[0];
+    box.querySelectorAll(".voice").forEach(function(x){x.classList.remove("sel")});
+    d.classList.add("sel"); speak(SAMPLE[v[0]], v[0]); };
+  box.appendChild(d);
+});
+function speak(text, voice){
+  var msg=document.getElementById("msg"); msg.textContent="";
+  return fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({text:text,voice:voice})})
+  .then(function(r){ if(!r.ok) return r.json().then(function(e){throw new Error(e.error||r.status)});
+    return r.blob(); })
+  .then(function(b){ var url=URL.createObjectURL(b);
+    var p=document.getElementById("player"); p.src=url; p.play();
+    var dl=document.getElementById("dl"); dl.href=url; dl.style.display="inline-block"; })
+  .catch(function(e){ msg.textContent=e.message; });
+}
+document.getElementById("go").onclick=function(){
+  var b=this; b.disabled=true; b.textContent="Generating...";
+  speak(document.getElementById("text").value, selected)
+    .finally(function(){ b.disabled=false; b.textContent="Generate Voice"; });
+};
+</script>
+</body>
+</html>
