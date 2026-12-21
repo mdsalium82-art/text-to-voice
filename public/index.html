@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-build" content="2026-12-21-free-20000-day3">
+<meta name="app-build" content="2026-12-21-sarvam-switch1">
 <meta name="color-scheme" content="light dark">
 <script>
   // Start in the phone/computer's own mode; Settings can switch it after that.
@@ -1626,6 +1626,14 @@
               <div class="stat"><div class="sv" id="statGen">0</div><div class="sl">Voices generated this session</div></div>
               <div class="stat"><div class="sv" id="statPlan">Free</div><div class="sl">Your current plan</div></div>
             </div>
+            <div class="owner-switch-row" id="sarvamSwitchRow">
+              <span><strong>Sarvam Official Voice</strong><br>
+                <span class="owner-user-sub" id="sarvamSwitchState">Loading…</span></span>
+              <button type="button" class="owner-switch" id="sarvamToggle"
+                      role="switch" aria-checked="false"
+                      aria-label="Sarvam official voice on or off"><span></span></button>
+            </div>
+            <p class="pay-status" id="sarvamSwitchStatus" role="status" aria-live="polite"></p>
             <div class="field">
               <label for="setUpi">Your UPI ID (the scanner is generated from this)</label>
               <input type="text" id="setUpi" placeholder="e.g. name@okhdfcbank / number@paytm">
@@ -3812,6 +3820,7 @@
         $("setGuestChars").value = GUEST_CHARS;
         $("setGuestListens").value = GUEST_LISTENS;
         updatePlan();
+        loadVoiceSettings();
         loadOwnerUsers();
       } else {
         $("ownerStatus").textContent = "PIN does not match.";
@@ -4003,6 +4012,76 @@
       status.className = "pay-status err";
     });
   });
+  // Sarvam Official Voice On/Off: saved on the server/database.
+  // ON = official Sarvam voice (uses credit). OFF = test voice, no credit.
+  var sarvamOn = false, sarvamConfigured = false;
+  function renderSarvamSwitch(){
+    var toggle = $("sarvamToggle");
+    toggle.setAttribute("aria-checked", sarvamOn ? "true" : "false");
+    toggle.disabled = !sarvamConfigured;
+    $("sarvamSwitchState").textContent = !sarvamConfigured
+      ? "Not connected yet — add SARVAM_API_KEY on the server first"
+      : sarvamOn
+        ? "On — official Sarvam voice, uses Sarvam credit"
+        : "Off — test voice is running, no Sarvam credit is used";
+  }
+  function applyVoiceSettings(vs){
+    if (!vs) return;
+    sarvamConfigured = !!vs.sarvamConfigured;
+    sarvamOn = !!vs.sarvamEnabled;
+    renderSarvamSwitch();
+  }
+  function loadVoiceSettings(){
+    var token = "";
+    try { token = localStorage.getItem("aiVoiceToken") || ""; } catch(e){}
+    fetch("/api/owner/voice-settings",
+          {headers:{"Authorization":"Bearer " + token}})
+      .then(function(r){ return r.json().then(function(d){
+        return {ok:r.ok, d:d}; }); })
+      .then(function(res){
+        if (res.ok) applyVoiceSettings(res.d && res.d.voiceSettings);
+        else $("sarvamSwitchState").textContent =
+          "Could not load the voice setting.";
+      }).catch(function(){
+        $("sarvamSwitchState").textContent =
+          "Could not load the voice setting.";
+      });
+  }
+  $("sarvamToggle").addEventListener("click", function(){
+    if (!sarvamConfigured) return;
+    var next = !sarvamOn, toggle = $("sarvamToggle"),
+        status = $("sarvamSwitchStatus"), token = "";
+    try { token = localStorage.getItem("aiVoiceToken") || ""; } catch(e){}
+    toggle.disabled = true;
+    status.textContent = next ? "Turning Sarvam official voice on…"
+                              : "Turning Sarvam official voice off…";
+    status.className = "pay-status";
+    fetch("/api/owner/voice-settings", {
+      method: "POST",
+      headers: {"Content-Type": "application/json",
+                "Authorization": "Bearer " + token},
+      body: JSON.stringify({sarvamEnabled: next})
+    }).then(function(r){ return r.json().then(function(d){
+      return {ok:r.ok, d:d}; }); })
+    .then(function(res){
+      if (!res.ok){
+        renderSarvamSwitch();
+        status.textContent = (res.d && res.d.error) ||
+          "Could not save. Try again.";
+        status.className = "pay-status err";
+        return;
+      }
+      applyVoiceSettings(res.d && res.d.voiceSettings);
+      status.textContent = sarvamOn
+        ? "Sarvam Official Voice is ON ✅"
+        : "Sarvam Official Voice is OFF — test voice, no credit used ✅";
+      status.className = "pay-status ok";
+    }).catch(function(){
+      renderSarvamSwitch();
+      status.textContent = "Could not save. Check your internet.";
+      status.className = "pay-status err";
+    });
+  });
   function loadOwnerUsers(){
     var status = $("ownerUsersStatus"), list = $("ownerUsersList");
     var token = "";
@@ -4023,6 +4102,7 @@
           status.className = "pay-status err";
           return;
         }
+        applyVoiceSettings(res.d && res.d.voiceSettings);
         var users = (res.d && (res.d.users || res.d.recentUsers)) || [];
         var summary = (res.d && res.d.summary) || {};
         $("statTotalUsers").textContent =
