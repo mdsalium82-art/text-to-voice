@@ -400,6 +400,20 @@
     border:1.5px solid var(--line);border-radius:16px}
   .checkout-panel .upi-btn{width:100%;margin:2px 0 6px;border-radius:999px}
   .checkout-secure{color:var(--muted);font-size:14px;margin:12px 0 0;line-height:1.55}
+  /* Dedicated payment page (opens when a paid plan's Select is pressed) */
+  .payment-wrap{max-width:760px;margin:34px auto 10px;padding:0 4px}
+  .payment-back{background:none;border:0;font:inherit;font-size:16px;font-weight:700;
+    color:var(--indigo);cursor:pointer;padding:8px 4px;margin-bottom:8px}
+  .payment-back:hover{text-decoration:underline}
+  .payment-wrap h2{font-size:32px;margin:4px 0 8px;letter-spacing:-.4px}
+  .payment-sub{color:var(--muted);font-size:16.5px;line-height:1.6;margin:0 0 20px}
+  .payment-wrap .checkout-box{margin-top:18px}
+  .payment-plan-name{font-size:24px;font-weight:800;color:var(--indigo)}
+  .payment-already{display:block;margin:20px auto 0;background:none;border:0;font:inherit;
+    font-size:15.5px;font-weight:700;color:var(--indigo);cursor:pointer}
+  .payment-already:hover{text-decoration:underline}
+  .plan-hint{max-width:760px;margin:22px auto 4px;text-align:center;color:var(--muted);
+    font-size:15.5px;line-height:1.6}
   .currency-switch{display:flex;align-items:center;justify-content:center;gap:8px;
     margin:0 auto 22px;color:var(--muted);font-size:14.5px;font-weight:600;flex-wrap:wrap}
   .currency-switch .cur-btns{display:inline-flex;border:1.5px solid var(--line);
@@ -913,59 +927,8 @@
         <button type="button" class="select-plan-btn" data-select-btn="unlimited">Select This Plan</button>
       </div>
     </div>
-    <div class="checkout-box" aria-label="Checkout for the selected plan">
-      <h3>Checkout</h3>
-      <div class="selected-checkout" id="homeSelectedCheckout" role="status" aria-live="polite"></div>
-      <div class="checkout-panel" data-checkout-panel="free" hidden>
-        <p class="checkout-secure">No payment needed. Press <strong>Start Free</strong> on the Free card above.</p>
-      </div>
-      <div class="checkout-panel" data-checkout-panel="starter">
-        <form class="paypal-form" data-plan="starter" action="https://www.paypal.com/cgi-bin/webscr" method="post">
-          <input type="hidden" name="cmd" value="_xclick">
-          <input type="hidden" name="business" class="pp-business" value="">
-          <input type="hidden" name="item_name" class="pp-item-name" value="">
-          <input type="hidden" name="item_number" class="pp-item-number" value="">
-          <input type="hidden" name="amount" class="pp-amount" value="">
-          <input type="hidden" name="currency_code" value="USD">
-          <input type="hidden" name="no_shipping" value="1">
-          <input type="hidden" name="custom" class="pp-custom" value="">
-          <input type="hidden" name="return" class="pp-return" value="">
-          <input type="hidden" name="cancel_return" class="pp-cancel" value="">
-          <input type="hidden" name="notify_url" class="pp-notify" value="">
-          <button type="submit" class="paypal-btn">
-            <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $10 with PayPal</span>
-          </button>
-        </form>
-        <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
-        <div class="qr-box" id="homeQrStarter">The UPI scanner will appear here</div>
-        <p class="upi-id-note" id="homeUpiIdStarter"></p>
-        <a class="upi-btn disabled" id="homeUpiBtnStarter" href="#">Pay with UPI App</a>
-      </div>
-      <div class="checkout-panel" data-checkout-panel="unlimited" hidden>
-        <form class="paypal-form" data-plan="unlimited" action="https://www.paypal.com/cgi-bin/webscr" method="post">
-          <input type="hidden" name="cmd" value="_xclick">
-          <input type="hidden" name="business" class="pp-business" value="">
-          <input type="hidden" name="item_name" class="pp-item-name" value="">
-          <input type="hidden" name="item_number" class="pp-item-number" value="">
-          <input type="hidden" name="amount" class="pp-amount" value="">
-          <input type="hidden" name="currency_code" value="USD">
-          <input type="hidden" name="no_shipping" value="1">
-          <input type="hidden" name="custom" class="pp-custom" value="">
-          <input type="hidden" name="return" class="pp-return" value="">
-          <input type="hidden" name="cancel_return" class="pp-cancel" value="">
-          <input type="hidden" name="notify_url" class="pp-notify" value="">
-          <button type="submit" class="paypal-btn">
-            <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $20 with PayPal</span>
-          </button>
-        </form>
-        <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
-        <div class="qr-box" id="homeQrUnlimited">The UPI scanner will appear here</div>
-        <p class="upi-id-note" id="homeUpiIdUnlimited"></p>
-        <a class="upi-btn disabled" id="homeUpiBtnUnlimited" href="#">Pay with UPI App</a>
-      </div>
-      <p class="checkout-secure">PayPal charges in US dollars. In India, scan the UPI QR
-         or tap Pay with UPI App — the exact amount is already filled in.</p>
-    </div>
+    <p class="plan-hint">Tap a plan to select it, then press <strong>Select This Plan</strong> —
+       the payment page will open with your plan and price.</p>
 
     <h2 class="section-title" id="help">Help</h2>
     <div class="card help-card">
@@ -1077,6 +1040,78 @@
     </div>
   </section>
 
+
+  <!-- ===== Payment page (opens from a paid plan's Select button) ===== -->
+  <section id="paymentView" hidden>
+    <div class="payment-wrap">
+      <button type="button" class="payment-back" id="paymentBack">← Back to plans</button>
+      <h2 id="paymentTitle" tabindex="-1">Payment</h2>
+      <p class="payment-sub">You selected the <span class="payment-plan-name" id="paymentPlanName">Starter Plan</span>.
+         Complete your payment below — your plan turns on with the activation code after payment.</p>
+      <div class="currency-switch"><span>Prices in</span><span class="cur-btns" role="group" aria-label="Price currency">
+        <button type="button" data-currency-btn="INR" aria-pressed="false">₹ INR</button>
+        <button type="button" data-currency-btn="USD" aria-pressed="true">$ USD</button>
+      </span></div>
+      <div class="checkout-box" aria-label="Payment for the selected plan">
+        <h3>Checkout</h3>
+        <div class="selected-checkout" id="paymentSelectedCheckout" role="status" aria-live="polite"></div>
+        <div class="checkout-panel" data-checkout-panel="starter">
+          <form class="paypal-form" data-plan="starter" action="https://www.paypal.com/cgi-bin/webscr" method="post">
+            <input type="hidden" name="cmd" value="_xclick">
+            <input type="hidden" name="business" class="pp-business" value="">
+            <input type="hidden" name="item_name" class="pp-item-name" value="">
+            <input type="hidden" name="item_number" class="pp-item-number" value="">
+            <input type="hidden" name="amount" class="pp-amount" value="">
+            <input type="hidden" name="currency_code" value="USD">
+            <input type="hidden" name="no_shipping" value="1">
+            <input type="hidden" name="custom" class="pp-custom" value="">
+            <input type="hidden" name="return" class="pp-return" value="">
+            <input type="hidden" name="cancel_return" class="pp-cancel" value="">
+            <input type="hidden" name="notify_url" class="pp-notify" value="">
+            <button type="submit" class="paypal-btn">
+              <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $10 with PayPal</span>
+            </button>
+          </form>
+          <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
+          <div class="qr-box" id="payPageQrStarter">The UPI scanner will appear here</div>
+          <p class="upi-id-note" id="payPageUpiIdStarter"></p>
+          <a class="upi-btn disabled" id="payPageUpiBtnStarter" href="#">Pay with UPI App</a>
+        </div>
+        <div class="checkout-panel" data-checkout-panel="unlimited" hidden>
+          <form class="paypal-form" data-plan="unlimited" action="https://www.paypal.com/cgi-bin/webscr" method="post">
+            <input type="hidden" name="cmd" value="_xclick">
+            <input type="hidden" name="business" class="pp-business" value="">
+            <input type="hidden" name="item_name" class="pp-item-name" value="">
+            <input type="hidden" name="item_number" class="pp-item-number" value="">
+            <input type="hidden" name="amount" class="pp-amount" value="">
+            <input type="hidden" name="currency_code" value="USD">
+            <input type="hidden" name="no_shipping" value="1">
+            <input type="hidden" name="custom" class="pp-custom" value="">
+            <input type="hidden" name="return" class="pp-return" value="">
+            <input type="hidden" name="cancel_return" class="pp-cancel" value="">
+            <input type="hidden" name="notify_url" class="pp-notify" value="">
+            <button type="submit" class="paypal-btn">
+              <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $20 with PayPal</span>
+            </button>
+          </form>
+          <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
+          <div class="qr-box" id="payPageQrUnlimited">The UPI scanner will appear here</div>
+          <p class="upi-id-note" id="payPageUpiIdUnlimited"></p>
+          <a class="upi-btn disabled" id="payPageUpiBtnUnlimited" href="#">Pay with UPI App</a>
+        </div>
+        <p class="checkout-secure">PayPal charges in US dollars. In India, scan the UPI QR
+           or tap Pay with UPI App — the exact amount is already filled in.</p>
+        <p class="pay-status" id="paymentStatus" role="status" aria-live="polite"></p>
+      </div>
+      <ol class="steps">
+        <li id="paymentStep1">Pay for your selected plan above.</li>
+        <li>Send the payment screenshot or PayPal transaction ID to our support team — you will receive your activation code.</li>
+        <li>Enter the code in Plans &amp; Upgrade and your plan turns on instantly.</li>
+      </ol>
+      <button type="button" class="payment-already" id="alreadyPaidBtn">Already paid? Enter your activation code</button>
+    </div>
+  </section>
+
   <!-- ===== Dashboard ===== -->
   <section id="dashView" hidden>
     <div class="dash">
@@ -1109,11 +1144,11 @@
         <div id="view-plans" hidden>
           <div class="dash-head">
             <h2>Plans &amp; Upgrade</h2>
-            <p id="plansSub">Choose a plan, then pay in the checkout box below.</p>
+            <p id="plansSub">Choose a plan and press Select — the payment page will open.</p>
           </div>
   <section class="card pay-card show" id="payCard" aria-label="Paid plan payment">
     <h2>Choose Your Plan</h2>
-    <p>Select Free, Starter or Unlimited. Payment for your selected plan appears in the checkout box.</p>
+    <p>Tap a plan to select it, then press Select — the payment page will open.</p>
     <div class="currency-switch"><span>Prices in</span><span class="cur-btns" role="group" aria-label="Price currency">
       <button type="button" data-currency-btn="INR" aria-pressed="false">₹ INR</button>
       <button type="button" data-currency-btn="USD" aria-pressed="true">$ USD</button>
@@ -1160,62 +1195,11 @@
         <button type="button" class="select-plan-btn" data-select-btn="unlimited">Select This Plan</button>
       </div>
     </div>
-    <div class="checkout-box" aria-label="Checkout for the selected plan">
-      <h3>Checkout</h3>
-      <div class="selected-checkout" id="paySelectedCheckout" role="status" aria-live="polite"></div>
-      <div class="checkout-panel" data-checkout-panel="free" hidden>
-        <p class="checkout-secure">No payment needed on the Free plan.</p>
-      </div>
-      <div class="checkout-panel" data-checkout-panel="starter">
-        <form class="paypal-form" data-plan="starter" action="https://www.paypal.com/cgi-bin/webscr" method="post">
-          <input type="hidden" name="cmd" value="_xclick">
-          <input type="hidden" name="business" class="pp-business" value="">
-          <input type="hidden" name="item_name" class="pp-item-name" value="">
-          <input type="hidden" name="item_number" class="pp-item-number" value="">
-          <input type="hidden" name="amount" class="pp-amount" value="">
-          <input type="hidden" name="currency_code" value="USD">
-          <input type="hidden" name="no_shipping" value="1">
-          <input type="hidden" name="custom" class="pp-custom" value="">
-          <input type="hidden" name="return" class="pp-return" value="">
-          <input type="hidden" name="cancel_return" class="pp-cancel" value="">
-          <input type="hidden" name="notify_url" class="pp-notify" value="">
-          <button type="submit" class="paypal-btn">
-            <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $10 with PayPal</span>
-          </button>
-        </form>
-        <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
-        <div class="qr-box" id="qrBoxStarter">The UPI scanner will appear here</div>
-        <p class="upi-id-note" id="upiIdStarter"></p>
-        <a class="upi-btn disabled" id="upiBtnStarter" href="#">Pay with UPI App</a>
-      </div>
-      <div class="checkout-panel" data-checkout-panel="unlimited" hidden>
-        <form class="paypal-form" data-plan="unlimited" action="https://www.paypal.com/cgi-bin/webscr" method="post">
-          <input type="hidden" name="cmd" value="_xclick">
-          <input type="hidden" name="business" class="pp-business" value="">
-          <input type="hidden" name="item_name" class="pp-item-name" value="">
-          <input type="hidden" name="item_number" class="pp-item-number" value="">
-          <input type="hidden" name="amount" class="pp-amount" value="">
-          <input type="hidden" name="currency_code" value="USD">
-          <input type="hidden" name="no_shipping" value="1">
-          <input type="hidden" name="custom" class="pp-custom" value="">
-          <input type="hidden" name="return" class="pp-return" value="">
-          <input type="hidden" name="cancel_return" class="pp-cancel" value="">
-          <input type="hidden" name="notify_url" class="pp-notify" value="">
-          <button type="submit" class="paypal-btn">
-            <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $20 with PayPal</span>
-          </button>
-        </form>
-        <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
-        <div class="qr-box" id="qrBoxUnlimited">The UPI scanner will appear here</div>
-        <p class="upi-id-note" id="upiIdUnlimited"></p>
-        <a class="upi-btn disabled" id="upiBtnUnlimited" href="#">Pay with UPI App</a>
-      </div>
-      <p class="checkout-secure">PayPal charges in US dollars. In India, scan the UPI QR
-         or tap Pay with UPI App — the exact amount is already filled in.</p>
-    </div>
+    <p class="plan-hint">Tap a plan to select it, then press <strong>Select This Plan</strong> —
+       the payment page will open with your plan and price.</p>
     <p class="pay-note" id="payNote"></p>
     <ol class="steps">
-      <li id="payStep1">Pay for your selected plan in the checkout box above.</li>
+      <li id="payStep1">Select your plan and pay on the payment page.</li>
       <li>Send the payment screenshot or PayPal transaction ID to the seller — you will receive your activation code.</li>
       <li>Enter the code below and your plan turns on instantly.</li>
     </ol>
@@ -1775,10 +1759,8 @@
         "Pay $" + planPriceUsd(plan) + " with PayPal";
     });
     // UPI scanner per plan (fixed ₹800 / ₹1,500).
-    [["starter", "qrBoxStarter", "upiBtnStarter", "upiIdStarter"],
-     ["unlimited", "qrBoxUnlimited", "upiBtnUnlimited", "upiIdUnlimited"],
-     ["starter", "homeQrStarter", "homeUpiBtnStarter", "homeUpiIdStarter"],
-     ["unlimited", "homeQrUnlimited", "homeUpiBtnUnlimited", "homeUpiIdUnlimited"]].forEach(function(cfg){
+    [["starter", "payPageQrStarter", "payPageUpiBtnStarter", "payPageUpiIdStarter"],
+     ["unlimited", "payPageQrUnlimited", "payPageUpiBtnUnlimited", "payPageUpiIdUnlimited"]].forEach(function(cfg){
       var plan = cfg[0], qrBox = $(cfg[1]), upiBtn = $(cfg[2]), upiNote = $(cfg[3]);
       if (!qrBox || !upiBtn) return;
       var inr = planPriceInr(plan);
@@ -1810,7 +1792,8 @@
       // Tell the seller which account paid (shown in PayPal / IPN as "custom").
       form.querySelector(".pp-custom").value =
         (typeof currentUser !== "undefined" && currentUser) ? currentUser.email : "";
-      var status = $("payStatus");
+      ["payStatus","paymentStatus"].forEach(function(id){
+      var status = $(id);
       if (status){
         status.textContent = "Opening PayPal for the " +
           (form.getAttribute("data-plan") === "unlimited"
@@ -1819,6 +1802,7 @@
           "… after paying, send the transaction ID to the seller for your activation code.";
         status.className = "pay-status";
       }
+      });
     });
   });
   // ---- Pricing currency by country: India = ₹ + UPI, else $ + PayPal ----
@@ -1868,14 +1852,14 @@
         : "Secure checkout with PayPal in US dollars.";
     });
     if ($("plansSub")) $("plansSub").textContent = inr
-      ? "Choose a plan, then pay with UPI in the checkout box below."
-      : "Choose a plan, then pay with PayPal in the checkout box below.";
+      ? "Choose a plan and press Select — the payment page opens with UPI."
+      : "Choose a plan and press Select — the payment page opens with PayPal.";
     if ($("payNote")) $("payNote").textContent = inr
       ? "Prices are in Indian rupees (₹800 / ₹1,500). Pay with any UPI app — Google Pay, PhonePe or Paytm."
       : "Prices are in US dollars ($10 / $20). Pay securely with PayPal from anywhere in the world.";
     if ($("payStep1")) $("payStep1").textContent = inr
-      ? "Scan the QR code for your selected plan, or tap Pay with UPI App."
-      : "Tap the PayPal button for your selected plan and complete the payment.";
+      ? "On the payment page, scan the QR code for your selected plan, or tap Pay with UPI App."
+      : "On the payment page, tap the PayPal button for your selected plan and complete the payment.";
     if ($("helpActivation")) $("helpActivation").innerHTML =
       "<strong>How do paid plans activate?</strong> The " + priceText("starter") +
       " plan includes 50,000 characters and the " + priceText("unlimited") +
@@ -1918,8 +1902,9 @@
       var p = btn.getAttribute("data-select-btn");
       var on = p === plan;
       btn.setAttribute("aria-pressed", on ? "true" : "false");
-      btn.textContent = on ? "✓ Selected" :
-        p === "free" ? "Select Free Plan" : "Select This Plan";
+      btn.textContent = on
+        ? (p === "free" ? "✓ Selected — Start Free" : "✓ Selected — Continue to Payment")
+        : p === "free" ? "Select Free Plan" : "Select This Plan";
     });
     var summary = plan === "free"
       ? "Selected: <strong>Free Plan — " + priceText("free") +
@@ -1927,12 +1912,14 @@
       : "Selected: <strong>" + selectedPlanName(plan) + " — " +
         priceText(plan) + "/month</strong>. " +
         (currencyMode === "INR"
-          ? "Pay below with UPI (" + priceText(plan) + ")."
-          : "Pay below with PayPal (" + priceText(plan) + ").");
-    ["homeSelectedCheckout","paySelectedCheckout"].forEach(function(id){
+          ? "Pay with UPI (" + priceText(plan) + ")."
+          : "Pay with PayPal (" + priceText(plan) + ").");
+    ["paymentSelectedCheckout"].forEach(function(id){
       if ($(id)) $(id).innerHTML = summary;
     });
-    // Checkout box shows payment only for the selected plan.
+    if ($("paymentPlanName")) $("paymentPlanName").textContent =
+      selectedPlanName(plan) + " — " + priceText(plan) + "/month";
+    // Payment page shows payment only for the selected plan.
     document.querySelectorAll("[data-checkout-panel]").forEach(function(panel){
       panel.hidden = panel.getAttribute("data-checkout-panel") !== plan;
     });
@@ -1983,7 +1970,7 @@
   var OWNER_PIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
   function showOnly(id){
     if (id !== "homeView") stopGuest();
-    ["homeView","authView","dashView"].forEach(function(v){
+    ["homeView","authView","paymentView","dashView"].forEach(function(v){
       $(v).hidden = v !== id;
     });
     window.scrollTo({top:0, behavior:"smooth"});
@@ -2071,6 +2058,31 @@
   });
   document.querySelectorAll("[data-start-plans]").forEach(function(btn){
     btn.addEventListener("click", function(){ startFlow("plans"); });
+  });
+  // Plan flow: tap a card to select it, press Select to open the payment page.
+  var paymentOrigin = "home";
+  function openPaymentPage(plan, origin){
+    paymentOrigin = origin || "home";
+    selectPlan(plan);
+    showOnly("paymentView");
+    setTimeout(function(){ $("paymentTitle").focus({preventScroll:true}); }, 60);
+  }
+  document.querySelectorAll("[data-select-btn]").forEach(function(btn){
+    btn.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      var plan = btn.getAttribute("data-select-btn");
+      selectPlan(plan);
+      if (plan === "free"){ startFlow("generator"); return; }
+      openPaymentPage(plan, btn.closest("#view-plans") ? "plans" : "home");
+    });
+  });
+  $("paymentBack").addEventListener("click", function(){
+    if (paymentOrigin === "plans" && currentUser) showDash("plans");
+    else showHome("pricing");
+  });
+  $("alreadyPaidBtn").addEventListener("click", function(){
+    if (currentUser) showDash("plans");
+    else { pendingView = "plans"; showAuth("login"); }
   });
   document.querySelectorAll("[data-dash]").forEach(function(btn){
     btn.addEventListener("click", function(){
