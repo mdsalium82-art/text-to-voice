@@ -60,7 +60,8 @@ PAYPAL_IPN_VERIFY_URL = os.environ.get(
     "PAYPAL_IPN_VERIFY_URL", "https://ipnpb.paypal.com/cgi-bin/webscr").strip()
 paypal_payments = []      # verified IPN records (in-memory; move to DB to auto-activate)
 paypal_seen_txn = set()   # txn_id de-duplication (PayPal retries IPN)
-# --- Accounts: email OTP signup -> set password -> email/password login ---
+# --- Accounts: Sign Up form (name/email/password) -> email OTP verify ->
+# --- account created with that password -> email/password login ---
 # Real accounts live in Supabase Postgres (accessed only from this server
 # with the service-role key), so the same account works on any device.
 # OTP email is sent through Brevo's HTTPS API because Render free blocks
@@ -386,18 +387,24 @@ def _verify_password(password: str, stored: str) -> bool:
 
 
 def _public_user(user: dict) -> dict:
-    """Only safe account fields ever leave the server (never hashes)."""
+    """Only safe account fields ever leave the server (never hashes).
+
+    Owner accounts (OWNER_EMAILS) are always Unlimited for their own use:
+    no character limit and no expiry, whatever the stored row says.
+    Ordinary users keep their stored plan/limit unchanged.
+    """
     email = str(user.get("email") or "").strip().lower()
+    is_owner = email in OWNER_EMAILS
     return {
         "email": email,
         "name": str(user.get("name") or email.split("@")[0]).strip(),
         "picture": str(user.get("picture") or ""),
         "provider": str(user.get("provider") or "email"),
-        "plan": str(user.get("plan") or "free"),
-        "planUntil": user.get("plan_until"),
-        "charsLimit": user.get("chars_limit"),
+        "plan": "unlimited" if is_owner else str(user.get("plan") or "free"),
+        "planUntil": None if is_owner else user.get("plan_until"),
+        "charsLimit": None if is_owner else user.get("chars_limit"),
         "charsUsedToday": user.get("chars_used_today"),
-        "isOwner": email in OWNER_EMAILS,
+        "isOwner": is_owner,
     }
 
 
@@ -505,7 +512,8 @@ def _auth_not_ready() -> web.Response:
 
 
 async def handle_otp_send(request: web.Request) -> web.Response:
-    """Signup asks ONLY for email here; password is set after OTP verify.
+    """Send the email OTP code. The Sign Up form's name/password stay in
+    the browser and are only sent after this code is verified.
     purpose=reset sends the same kind of code for a forgotten password."""
     data = await _json_body(request)
     if data is None:
@@ -620,7 +628,8 @@ async def handle_otp_verify(request: web.Request) -> web.Response:
 
 
 async def handle_password_set(request: web.Request) -> web.Response:
-    """After OTP: signup creates the account; reset replaces the password."""
+    """After OTP verify: signup creates the account with the name/password
+    from the Sign Up form; reset replaces the password."""
     data = await _json_body(request)
     if data is None:
         return web.json_response({"error": "JSON body required"}, status=400)
@@ -769,7 +778,10 @@ async def handle_owner_users(request: web.Request) -> web.Response:
         "freeUsers": sum(1 for u in users if u["plan"] == "free"),
         "starterUsers": sum(1 for u in users if u["plan"] == "starter"),
         "unlimitedUsers": sum(1 for u in users if u["plan"] == "unlimited"),
-        "paidUsers": sum(1 for u in users if u["plan"] in ("starter", "unlimited")),
+        # Owner is Unlimited for own use, not a paid subscription.
+        "paidUsers": sum(1 for u in users
+                         if u["plan"] in ("starter", "unlimited")
+                         and not u["isOwner"]),
         "capped": len(users) >= 500,
     }
     return web.json_response({
