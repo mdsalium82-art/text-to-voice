@@ -36,7 +36,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 # Bump together with <meta name="app-build"> in public/index.html on every
 # page change: a browser holding an old cached page sees the mismatch via
 # /api/health and reloads itself once onto the new page.
-BUILD_ID = "2026-12-21-delete-fix1"
+BUILD_ID = "2026-12-21-history-play1"
 AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "").strip()
 AZURE_REGION = os.environ.get("AZURE_SPEECH_REGION", "").strip()
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
