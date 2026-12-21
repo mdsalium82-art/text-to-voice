@@ -9,6 +9,19 @@
   document.documentElement.setAttribute("data-theme",
     window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
       ? "dark" : "light");
+  // Pricing currency guess before first paint (server country check refines
+  // it): India -> INR + UPI, everywhere else -> USD + PayPal.
+  try {
+    var savedCur = localStorage.getItem("aiVoiceCurrency");
+    var tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+    var indiaGuess = tz === "Asia/Kolkata" || tz === "Asia/Calcutta" ||
+      /-IN$/i.test(navigator.language || "");
+    document.documentElement.setAttribute("data-currency",
+      savedCur === "INR" || savedCur === "USD" ? savedCur
+        : indiaGuess ? "INR" : "USD");
+  } catch (e) {
+    document.documentElement.setAttribute("data-currency", "USD");
+  }
 </script>
 <link rel="icon" href="data:,">
 <title>Free AI Voice Generator – English, Bangla &amp; Hindi | AI Voice</title>
@@ -341,14 +354,74 @@
   .how h3{margin:0 0 6px;font-size:18px}
   .how p{margin:0;color:var(--muted);font-size:15px;line-height:1.55}
   .how .arrow{color:var(--indigo);font-size:22px;font-weight:700}
-  .pricing{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:1080px;margin:0 auto}
+  .pricing-sub{text-align:center;color:var(--muted);font-size:17px;line-height:1.6;
+    max-width:640px;margin:-8px auto 26px}
+  .pricing{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;max-width:1080px;
+    margin:0 auto;align-items:stretch}
   @media (max-width:900px){.pricing{grid-template-columns:1fr;max-width:520px}}
-  .price-card{background:var(--card);border:1.5px solid var(--line);border-radius:24px;padding:26px}
-  .price-card.pro{border-color:var(--indigo);background:linear-gradient(180deg,var(--indigo-soft),var(--card) 70%)}
-  .price-card h3{margin:0 0 6px;font-size:20px}
-  .price-card .amt{font-size:36px;font-weight:700;color:var(--indigo);margin:6px 0 12px}
-  .price-card ul{margin:0 0 20px;padding-left:19px;line-height:1.75;font-size:16px;color:var(--muted)}
-  .price-card.pro ul{color:var(--ink)}
+  .price-card{background:var(--card);border:1.5px solid var(--line);border-radius:24px;
+    padding:30px 26px 26px;display:flex;flex-direction:column;height:100%;
+    box-shadow:0 6px 24px rgba(80,40,160,.07);transition:transform .18s,box-shadow .18s}
+  .price-card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(80,40,160,.13)}
+  .price-card.pro{border-color:var(--indigo);
+    background:linear-gradient(180deg,var(--indigo-soft),var(--card) 62%)}
+  .price-card h3{margin:0 0 4px;font-size:21px;letter-spacing:-.2px}
+  .plan-tag{color:var(--muted);font-size:15px;line-height:1.5;margin:0 0 18px;min-height:45px}
+  .price-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+  .price-card .amt,.compare .amt{font-size:44px;font-weight:800;color:var(--indigo);
+    line-height:1;letter-spacing:-1px}
+  .per-month{color:var(--muted);font-size:16px;font-weight:600}
+  .price-inr{color:var(--muted);font-size:15.5px;font-weight:700;margin:8px 0 20px}
+  .price-inr strong{color:var(--ink)}
+  .popular-badge{position:absolute;top:-15px;left:50%;transform:translateX(-50%);
+    background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;font-size:13.5px;
+    font-weight:800;letter-spacing:.6px;text-transform:uppercase;padding:7px 18px;
+    border-radius:999px;box-shadow:0 8px 20px rgba(109,40,217,.35);white-space:nowrap;z-index:3}
+  .plan-features{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:11px;
+    font-size:15.5px;line-height:1.5;color:var(--muted)}
+  .plan-features li{display:flex;gap:10px;align-items:flex-start}
+  .plan-features li::before{content:"✓";flex:none;width:22px;height:22px;border-radius:50%;
+    background:var(--indigo-soft);color:var(--indigo);font-size:13px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .price-card.pro .plan-features{color:var(--ink)}
+  .price-card .select-plan-btn{margin-top:auto}
+  .price-card [data-start]{width:100%;margin-top:10px;border-radius:999px;min-height:50px}
+  /* Selected-plan checkout: one clean box under the cards */
+  .checkout-box{max-width:760px;margin:28px auto 4px;background:var(--card);
+    border:1.5px solid var(--line);border-radius:24px;padding:26px;
+    box-shadow:0 10px 30px rgba(80,40,160,.09);text-align:center}
+  .checkout-box h3{margin:0 0 4px;font-size:22px}
+  .checkout-box .selected-checkout{max-width:none;margin:10px auto 6px;border:0;
+    background:var(--indigo-soft);border-radius:14px;padding:13px 18px}
+  .checkout-panel{max-width:440px;margin:0 auto}
+  .checkout-panel[hidden]{display:none}
+  .checkout-panel .paypal-btn{width:100%;margin-top:14px}
+  .checkout-panel .qr-box{width:168px;height:168px;padding:9px;margin:14px auto 10px;
+    border:1.5px solid var(--line);border-radius:16px}
+  .checkout-panel .upi-btn{width:100%;margin:2px 0 6px;border-radius:999px}
+  .checkout-secure{color:var(--muted);font-size:14px;margin:12px 0 0;line-height:1.55}
+  .currency-switch{display:flex;align-items:center;justify-content:center;gap:8px;
+    margin:0 auto 22px;color:var(--muted);font-size:14.5px;font-weight:600;flex-wrap:wrap}
+  .currency-switch .cur-btns{display:inline-flex;border:1.5px solid var(--line);
+    border-radius:999px;padding:3px;background:var(--card)}
+  .currency-switch button{border:0;background:transparent;color:var(--muted);
+    font:inherit;font-weight:700;padding:6px 16px;border-radius:999px;cursor:pointer}
+  .currency-switch button[aria-pressed="true"]{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff}
+  /* India: rupees + UPI only. Other countries: dollars + PayPal only. */
+  html[data-currency="INR"] .paypal-form{display:none!important}
+  html[data-currency="USD"] .pay-divider,
+  html[data-currency="USD"] .qr-box,
+  html[data-currency="USD"] .upi-btn,
+  html[data-currency="USD"] .upi-id-note{display:none!important}
+  @media (max-width:560px){.checkout-box{padding:22px 18px}.plan-tag{min-height:0}}
+  /* Plans & Upgrade compare cards match the home pricing cards */
+  .compare{align-items:stretch}
+  .compare>div{display:flex;flex-direction:column;height:100%;padding:26px 22px 22px;
+    border-radius:22px;background:var(--card)}
+  .compare h3{font-size:19px}
+  .compare .amt{font-size:38px}
+  .compare .plan-features{font-size:15px;margin-bottom:20px}
+  .compare .select-plan-btn{margin-top:auto}
   .help-card{max-width:820px;margin:0 auto}
   .help-card p{font-size:16.5px;line-height:1.7;color:var(--muted);margin:0 0 12px}
   .help-card strong{color:var(--ink)}
@@ -687,14 +760,15 @@
   <section id="homeView">
     <div class="home-hero">
       <div>
-        <span class="pill">✦ Listen free — no login needed</span>
+        <span class="pill">✦ Try it free — no account needed</span>
         <h1>Free AI Voice Generator</h1>
-        <p>Turn English, Bangla and Hindi text into natural, human-like voice — male and female
-           voices, with emotion and correct pronunciation. Listen free without logging in,
-           start free with an account, or go unlimited for text as long as you like.</p>
+        <p>Turn English, Bangla and Hindi text into natural, human-like voiceovers with
+           male and female voices, expressive emotion styles and accurate pronunciation.
+           Try it free without an account, start with a free plan, or go Unlimited
+           for longer text.</p>
         <div class="hero-btns">
           <button type="button" class="btn primary" id="getStarted">Get Started Free →</button>
-          <button type="button" class="btn" id="guestTryBtn">▶ Listen Free — No Login</button>
+          <button type="button" class="btn" id="guestTryBtn">▶ Try It Free — No Account Needed</button>
         </div>
       </div>
       <div class="mic-art" aria-hidden="true">
@@ -726,9 +800,9 @@
     <section class="card guest-card" id="guestTry" aria-label="Listen free without logging in">
       <div class="guest-head">
         <div>
-          <h2>Listen Free — No Login Needed</h2>
-          <p id="guestIntro">Type a short line and listen free, or tap a voice artist below —
-             no account needed. Log in when you want longer text and MP3 saving.</p>
+          <h2>Try It Free — No Account Needed</h2>
+          <p id="guestIntro">Type a short line to hear it instantly, or tap a voice artist below.
+             Create a free account when you need longer text and MP3 downloads.</p>
         </div>
         <span class="guest-badge" id="guestBadge">Free for guests</span>
       </div>
@@ -740,7 +814,7 @@
         <button type="button" id="guestLangHi" aria-pressed="false">Hindi</button>
       </div>
 
-      <label class="lbl" for="guestText">Type your own short line and listen</label>
+      <label class="lbl" for="guestText">Try your own line</label>
       <textarea id="guestText" lang="en" maxlength="200">Hello! You can listen to voices here for free, without logging in.</textarea>
       <div class="row">
         <span id="guestCount"></span>
@@ -750,14 +824,14 @@
       <p class="status" id="guestStatus" role="status" aria-live="polite"></p>
 
       <div class="voice-artists">
-        <label class="lbl" id="guestVoiceLbl">Voice Artists — tap one to hear it free</label>
+        <label class="lbl" id="guestVoiceLbl">Voice Artists — tap a voice to hear a preview</label>
         <div class="voice-grid" id="guestVoiceGrid" role="group" aria-labelledby="guestVoiceLbl"></div>
-        <p class="voice-note">Voice previews are free for everyone — no login, no limit.</p>
+        <p class="voice-note">Voice previews are always free — no account required.</p>
       </div>
 
       <div class="guest-login-row">
-        <p>Want longer text, emotion styles and MP3 saving?<br>
-           Create a free account — it takes a few seconds.</p>
+        <p>Need longer text, emotion styles and MP3 downloads?<br>
+           Create your free account in seconds.</p>
         <button type="button" class="btn primary" id="guestLoginBtn">Log In / Sign Up Free</button>
       </div>
     </section>
@@ -765,52 +839,87 @@
     <div class="feature-row" id="features">
       <div class="feature">
         <span class="fic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
-        <div><h3>Fast &amp; Free</h3><p>Generate voice in seconds — start with the free plan.</p></div>
+        <div><h3>Fast &amp; Free</h3><p>Create natural voiceovers in seconds, starting with the free plan.</p></div>
       </div>
       <div class="feature">
         <span class="fic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M7 7v10M17 7v10M3 10v4M21 10v4"/></svg></span>
-        <div><h3>Multiple Voices</h3><p>2 female + 2 male voices in each language — 12 voices in all.</p></div>
+        <div><h3>Multiple Voices</h3><p>Four voices per language — two female and two male, 12 in total.</p></div>
       </div>
       <div class="feature">
         <span class="fic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg></span>
-        <div><h3>English, Bangla &amp; Hindi</h3><p>Correct pronunciation, emotion instructions and MP3 saving — all in one place.</p></div>
+        <div><h3>English, Bangla &amp; Hindi</h3><p>Accurate pronunciation, emotion styles and MP3 downloads — all in one place.</p></div>
       </div>
     </div>
 
     <h2 class="section-title">How It Works</h2>
     <div class="how">
-      <div class="step"><div class="num">1</div><h3>Listen Free First</h3><p>Hear the voices without logging in, then sign up free for more.</p></div>
+      <div class="step"><div class="num">1</div><h3>Try It Free</h3><p>Preview every voice without an account, then sign up free for more.</p></div>
       <span class="arrow" aria-hidden="true">→</span>
-      <div class="step"><div class="num">2</div><h3>Enter Your Text</h3><p>Type or paste your text, pick a voice and emotion.</p></div>
+      <div class="step"><div class="num">2</div><h3>Enter Your Text</h3><p>Type or paste your text, then choose a voice and emotion style.</p></div>
       <span class="arrow" aria-hidden="true">→</span>
-      <div class="step"><div class="num">3</div><h3>Generate Voice</h3><p>Listen first, then save as MP3 and use it anywhere.</p></div>
+      <div class="step"><div class="num">3</div><h3>Generate &amp; Download</h3><p>Listen to the result, then download the MP3 and use it anywhere.</p></div>
     </div>
 
     <h2 class="section-title" id="pricing">Pricing</h2>
-    <div class="pricing">
+    <p class="pricing-sub">Start free, upgrade when you need more. Every plan includes
+       English, Bangla and Hindi voices with MP3 saving.</p>
+    <div class="currency-switch"><span>Prices in</span><span class="cur-btns" role="group" aria-label="Price currency">
+      <button type="button" data-currency-btn="INR" aria-pressed="false">₹ INR</button>
+      <button type="button" data-currency-btn="USD" aria-pressed="true">$ USD</button>
+    </span></div>
+    <div class="pricing" role="radiogroup" aria-label="Choose a plan">
       <div class="price-card" data-select-plan="free" role="radio" aria-checked="false" tabindex="0" aria-label="Select Free Plan">
         <span class="plan-check" aria-hidden="true">✓</span>
-        <h3>Free Plan</h3>
-        <div class="amt">$0</div>
-        <ul>
+        <h3>Free</h3>
+        <p class="plan-tag">Try every voice before you pay anything.</p>
+        <div class="price-row"><span class="amt">$0</span><span class="per-month">/month</span></div>
+        <p class="price-inr">Free forever — <strong>₹0</strong></p>
+        <ul class="plan-features">
           <li>Listen free without logging in — short lines, every voice</li>
-          <li>Up to 1,500 characters of voice in total after login</li>
+          <li>Up to 1,500 characters of voice after login</li>
           <li>English, Bangla and Hindi</li>
+          <li>Generate, listen and save MP3</li>
         </ul>
         <button type="button" class="select-plan-btn" data-select-btn="free">Select Free Plan</button>
         <button type="button" class="btn" data-start>Start Free</button>
       </div>
-      <div class="price-card" data-select-plan="starter" role="radio" aria-checked="false" tabindex="0" aria-label="Select 50,000 Characters Plan">
+      <div class="price-card" data-select-plan="starter" role="radio" aria-checked="false" tabindex="0" aria-label="Select Starter Plan">
         <span class="plan-check" aria-hidden="true">✓</span>
-        <h3>50,000 Characters Plan</h3>
-        <div class="amt" id="homePriceStarter">$10</div>
-        <ul>
+        <h3>Starter</h3>
+        <p class="plan-tag">50,000 characters — best for regular videos and stories.</p>
+        <div class="price-row"><span class="amt" id="homePriceStarter">$10</span><span class="per-month">/month</span></div>
+        <p class="price-inr">In India: <strong>₹800/month</strong> by UPI</p>
+        <ul class="plan-features">
           <li>50,000 characters of voice in total</li>
           <li>English, Bangla and Hindi — every voice</li>
-          <li>Generate, listen and save MP3</li>
-          <li>Pay by PayPal, or UPI scanner in Plans &amp; Upgrade</li>
+          <li>Emotion styles and MP3 saving</li>
+          <li class="pay-feature">Pay by PayPal or UPI scanner</li>
         </ul>
         <button type="button" class="select-plan-btn" data-select-btn="starter">Select This Plan</button>
+      </div>
+      <div class="price-card pro" data-select-plan="unlimited" role="radio" aria-checked="false" tabindex="0" aria-label="Select Unlimited Plan">
+        <span class="popular-badge">Most Popular</span>
+        <span class="plan-check" aria-hidden="true">✓</span>
+        <h3>Unlimited</h3>
+        <p class="plan-tag">No limits at all — create as much voice as you like.</p>
+        <div class="price-row"><span class="amt" id="homePriceUnlimited">$20</span><span class="per-month">/month</span></div>
+        <p class="price-inr">In India: <strong>₹1,500/month</strong> by UPI</p>
+        <ul class="plan-features">
+          <li>No character limit at all</li>
+          <li>Even 1–1.5 hours of text works</li>
+          <li>Every voice, emotion styles, MP3 saving</li>
+          <li class="pay-feature">Pay by PayPal or UPI scanner</li>
+        </ul>
+        <button type="button" class="select-plan-btn" data-select-btn="unlimited">Select This Plan</button>
+      </div>
+    </div>
+    <div class="checkout-box" aria-label="Checkout for the selected plan">
+      <h3>Checkout</h3>
+      <div class="selected-checkout" id="homeSelectedCheckout" role="status" aria-live="polite"></div>
+      <div class="checkout-panel" data-checkout-panel="free" hidden>
+        <p class="checkout-secure">No payment needed. Press <strong>Start Free</strong> on the Free card above.</p>
+      </div>
+      <div class="checkout-panel" data-checkout-panel="starter">
         <form class="paypal-form" data-plan="starter" action="https://www.paypal.com/cgi-bin/webscr" method="post">
           <input type="hidden" name="cmd" value="_xclick">
           <input type="hidden" name="business" class="pp-business" value="">
@@ -832,17 +941,7 @@
         <p class="upi-id-note" id="homeUpiIdStarter"></p>
         <a class="upi-btn disabled" id="homeUpiBtnStarter" href="#">Pay with UPI App</a>
       </div>
-      <div class="price-card pro" data-select-plan="unlimited" role="radio" aria-checked="false" tabindex="0" aria-label="Select Unlimited Plan">
-        <span class="plan-check" aria-hidden="true">✓</span>
-        <h3>Unlimited Plan</h3>
-        <div class="amt" id="homePriceUnlimited">$20</div>
-        <ul>
-          <li>No character limit at all</li>
-          <li>Even 1–1.5 hours of text works</li>
-          <li>Generate and save as often as you like</li>
-          <li>Pay by PayPal, or UPI scanner in Plans &amp; Upgrade</li>
-        </ul>
-        <button type="button" class="select-plan-btn" data-select-btn="unlimited">Select This Plan</button>
+      <div class="checkout-panel" data-checkout-panel="unlimited" hidden>
         <form class="paypal-form" data-plan="unlimited" action="https://www.paypal.com/cgi-bin/webscr" method="post">
           <input type="hidden" name="cmd" value="_xclick">
           <input type="hidden" name="business" class="pp-business" value="">
@@ -864,26 +963,25 @@
         <p class="upi-id-note" id="homeUpiIdUnlimited"></p>
         <a class="upi-btn disabled" id="homeUpiBtnUnlimited" href="#">Pay with UPI App</a>
       </div>
+      <p class="checkout-secure">PayPal charges in US dollars. In India, scan the UPI QR
+         or tap Pay with UPI App — the exact amount is already filled in.</p>
     </div>
-    <div class="selected-checkout" id="homeSelectedCheckout" role="status" aria-live="polite"></div>
 
     <h2 class="section-title" id="help">Help</h2>
     <div class="card help-card">
-      <p><strong>Can I listen without logging in?</strong> Yes — in “Listen Free — No Login
-         Needed” on this page, tap any voice to hear it, or type a short line and press
-         “Listen Free”. Log in for longer text, emotion styles and MP3 saving.</p>
-      <p><strong>How do I generate a voice?</strong> Sign in with Google, or sign up with
-         your name, email and password, verify the 6-digit code we email you, then in the dashboard enter your text, pick a voice and
-         press “Generate Voice”. Listen first, and save the MP3 if you like it.
-         Light Mode and Dark Mode are in Settings inside the dashboard.</p>
-      <p><strong>Which browsers does it work in?</strong> All of them — Chrome, Edge, Firefox
-         and Safari, on phone and computer. The natural voice is tried first everywhere;
-         if a browser blocks it, the best built-in voice is used automatically.</p>
-      <p><strong>How do paid plans activate?</strong> The $10 plan gives 50,000
-         characters and the $20 plan is Unlimited. Pay with PayPal on either plan
-         (or the UPI scanner in Plans &amp; Upgrade) and send the payment screenshot /
-         transaction ID to the seller — enter the activation code you receive and
-         your plan turns on instantly.</p>
+      <p><strong>Can I try it without an account?</strong> Yes. In the free trial section
+         above, tap any voice to hear a preview, or type a short line and press
+         “Listen Free”. Create a free account for longer text, emotion styles and
+         MP3 downloads.</p>
+      <p><strong>How do I generate a voiceover?</strong> Sign in with Google, or create
+         an account with your name, email and password and verify the 6-digit code
+         we email you. Then enter your text in the dashboard, choose a voice and
+         press “Generate Voice”. Listen to the result and download the MP3.
+         Light and Dark Mode are available in Settings.</p>
+      <p><strong>Which browsers are supported?</strong> Chrome, Edge, Firefox and Safari,
+         on both phone and computer. Natural voices are used wherever available,
+         with an automatic fallback if a browser restricts them.</p>
+      <p id="helpActivation"></p>
     </div>
   </section>
 
@@ -1011,36 +1109,50 @@
         <div id="view-plans" hidden>
           <div class="dash-head">
             <h2>Plans &amp; Upgrade</h2>
-            <p>$10 for 50,000 characters, or $20 for Unlimited — PayPal on both plans.</p>
+            <p id="plansSub">Choose a plan, then pay in the checkout box below.</p>
           </div>
   <section class="card pay-card show" id="payCard" aria-label="Paid plan payment">
     <h2>Choose Your Plan</h2>
-    <p>Pay with PayPal on either plan, or with the UPI scanner (PhonePe, Google Pay, Paytm).</p>
-    <div class="compare">
+    <p>Select Free, Starter or Unlimited. Payment for your selected plan appears in the checkout box.</p>
+    <div class="currency-switch"><span>Prices in</span><span class="cur-btns" role="group" aria-label="Price currency">
+      <button type="button" data-currency-btn="INR" aria-pressed="false">₹ INR</button>
+      <button type="button" data-currency-btn="USD" aria-pressed="true">$ USD</button>
+    </span></div>
+    <div class="compare" role="radiogroup" aria-label="Choose a plan">
       <div data-select-plan="free" role="radio" aria-checked="false" tabindex="0" aria-label="Select Free Plan">
         <span class="plan-check" aria-hidden="true">✓</span>
-        <h3>Free Plan — $0</h3>
-        <ul>
+        <h3>Free</h3>
+        <p class="plan-tag">Try every voice first.</p>
+        <div class="price-row"><span class="amt">$0</span><span class="per-month">/month</span></div>
+        <p class="price-inr">Free forever — <strong>₹0</strong></p>
+        <ul class="plan-features">
           <li>Up to 1,500 characters of voice in total</li>
           <li>Free preview of every voice</li>
           <li>English, Bangla and Hindi</li>
         </ul>
         <button type="button" class="select-plan-btn" data-select-btn="free">Select Free Plan</button>
       </div>
-      <div data-select-plan="starter" role="radio" aria-checked="false" tabindex="0" aria-label="Select 50,000 Characters Plan">
+      <div data-select-plan="starter" role="radio" aria-checked="false" tabindex="0" aria-label="Select Starter Plan">
         <span class="plan-check" aria-hidden="true">✓</span>
-        <h3>50,000 Characters — $10</h3>
-        <ul>
+        <h3>Starter</h3>
+        <p class="plan-tag">50,000 characters for regular videos and stories.</p>
+        <div class="price-row"><span class="amt" id="payPriceStarter">$10</span><span class="per-month">/month</span></div>
+        <p class="price-inr">In India: <strong>₹800/month</strong> by UPI</p>
+        <ul class="plan-features">
           <li>50,000 characters of voice in total</li>
           <li>Every voice, emotion styles, MP3 saving</li>
-          <li>Best for regular videos and stories</li>
+          <li class="pay-feature">Pay by PayPal or UPI scanner</li>
         </ul>
         <button type="button" class="select-plan-btn" data-select-btn="starter">Select This Plan</button>
       </div>
       <div class="pro" data-select-plan="unlimited" role="radio" aria-checked="false" tabindex="0" aria-label="Select Unlimited Plan">
+        <span class="popular-badge">Most Popular</span>
         <span class="plan-check" aria-hidden="true">✓</span>
-        <h3>Unlimited Plan — $20</h3>
-        <ul>
+        <h3>Unlimited</h3>
+        <p class="plan-tag">No limits at all.</p>
+        <div class="price-row"><span class="amt" id="payPriceUnlimited">$20</span><span class="per-month">/month</span></div>
+        <p class="price-inr">In India: <strong>₹1,500/month</strong> by UPI</p>
+        <ul class="plan-features">
           <li>No character limit at all</li>
           <li>Even 1–1.5 hours of text works</li>
           <li>Generate and save as often as you like</li>
@@ -1048,14 +1160,13 @@
         <button type="button" class="select-plan-btn" data-select-btn="unlimited">Select This Plan</button>
       </div>
     </div>
-    <div class="selected-checkout" id="paySelectedCheckout" role="status" aria-live="polite"></div>
-    <div class="pay-plans">
-      <div class="pay-plan" data-select-plan="starter" role="radio" aria-checked="false" tabindex="0" aria-label="Select 50,000 Characters Plan">
-        <span class="plan-check" aria-hidden="true">✓</span>
-        <h3>50,000 Characters Plan</h3>
-        <div class="price" id="payPriceStarter">$10</div>
-        <p>50,000 characters of voice in total.</p>
-        <button type="button" class="select-plan-btn" data-select-btn="starter">Select This Plan</button>
+    <div class="checkout-box" aria-label="Checkout for the selected plan">
+      <h3>Checkout</h3>
+      <div class="selected-checkout" id="paySelectedCheckout" role="status" aria-live="polite"></div>
+      <div class="checkout-panel" data-checkout-panel="free" hidden>
+        <p class="checkout-secure">No payment needed on the Free plan.</p>
+      </div>
+      <div class="checkout-panel" data-checkout-panel="starter">
         <form class="paypal-form" data-plan="starter" action="https://www.paypal.com/cgi-bin/webscr" method="post">
           <input type="hidden" name="cmd" value="_xclick">
           <input type="hidden" name="business" class="pp-business" value="">
@@ -1077,12 +1188,7 @@
         <p class="upi-id-note" id="upiIdStarter"></p>
         <a class="upi-btn disabled" id="upiBtnStarter" href="#">Pay with UPI App</a>
       </div>
-      <div class="pay-plan pro" data-select-plan="unlimited" role="radio" aria-checked="false" tabindex="0" aria-label="Select Unlimited Plan">
-        <span class="plan-check" aria-hidden="true">✓</span>
-        <h3>Unlimited Plan</h3>
-        <div class="price" id="payPriceUnlimited">$20</div>
-        <p>Text as long as you like — no limits at all.</p>
-        <button type="button" class="select-plan-btn" data-select-btn="unlimited">Select This Plan</button>
+      <div class="checkout-panel" data-checkout-panel="unlimited" hidden>
         <form class="paypal-form" data-plan="unlimited" action="https://www.paypal.com/cgi-bin/webscr" method="post">
           <input type="hidden" name="cmd" value="_xclick">
           <input type="hidden" name="business" class="pp-business" value="">
@@ -1104,11 +1210,12 @@
         <p class="upi-id-note" id="upiIdUnlimited"></p>
         <a class="upi-btn disabled" id="upiBtnUnlimited" href="#">Pay with UPI App</a>
       </div>
+      <p class="checkout-secure">PayPal charges in US dollars. In India, scan the UPI QR
+         or tap Pay with UPI App — the exact amount is already filled in.</p>
     </div>
-    <p class="pay-note">PayPal charges in US dollars ($10 / $20) and works for buyers
-       outside India. Buying from India? Use the UPI scanner for your plan above.</p>
+    <p class="pay-note" id="payNote"></p>
     <ol class="steps">
-      <li>Tap the PayPal button on your plan above, or scan that plan's QR code / tap its UPI button to pay.</li>
+      <li id="payStep1">Pay for your selected plan in the checkout box above.</li>
       <li>Send the payment screenshot or PayPal transaction ID to the seller — you will receive your activation code.</li>
       <li>Enter the code below and your plan turns on instantly.</li>
     </ol>
@@ -1466,6 +1573,59 @@
            "। আপনার লেখা আমি এভাবেই পড়ে শোনাব।";
   }
   function currentVoice(){ return VOICES[lang][voiceIndex]; }
+  // ---- Instant voice-artist samples ----
+  // Each artist's sample is fixed text, cached on the server (/api/sample)
+  // and preloaded here in the background, so a tap plays immediately instead
+  // of waiting seconds for a fresh synthesis. One shared cache serves both
+  // the home-page guest grid and the dashboard grid.
+  var sampleUrls = {}, samplePromises = {};
+  function sampleCacheKey(lg, voice){ return lg + ":" + voice.name; }
+  function fetchSample(lg, voice){
+    var key = sampleCacheKey(lg, voice);
+    if (sampleUrls[key]) return Promise.resolve(sampleUrls[key]);
+    if (samplePromises[key]) return samplePromises[key];
+    samplePromises[key] = fetch("/api/sample?lang=" + encodeURIComponent(lg) +
+        "&voice=" + encodeURIComponent(voice.name) + "&v=1",
+        { cache: "force-cache" })
+      .then(function(r){
+        if (!r.ok) throw new Error("sample " + r.status);
+        return r.blob();
+      })
+      .then(function(blob){
+        if (!blob || blob.size < 500) throw new Error("no sample audio");
+        sampleUrls[key] = URL.createObjectURL(blob);
+        return sampleUrls[key];
+      })
+      .catch(function(err){
+        delete samplePromises[key];  // a later tap may retry
+        throw err;
+      });
+    return samplePromises[key];
+  }
+  function preloadSamples(lg){
+    // Sequential, quiet background preload of this language's 4 artists.
+    var chain = Promise.resolve();
+    VOICES[lg].forEach(function(voice){
+      chain = chain.then(function(){
+        return fetchSample(lg, voice).catch(function(){});
+      });
+    });
+    return chain;
+  }
+  function scheduleSamplePreload(lg){
+    if (navigator.connection && navigator.connection.saveData) return;
+    var run = function(){ preloadSamples(lg); };
+    if ("requestIdleCallback" in window)
+      requestIdleCallback(run, { timeout: 2000 });
+    else setTimeout(run, 700);
+  }
+  function bindSamplePreload(el, lg, voice){
+    // Hover / touch / keyboard focus starts the fetch before the click lands.
+    var warm = function(){ fetchSample(lg, voice).catch(function(){}); };
+    el.addEventListener("pointerenter", warm);
+    el.addEventListener("touchstart", warm, { passive: true });
+    el.addEventListener("focusin", warm);
+  }
   // Natural-voice attempts: chosen voice, standard audio, nearest voice.
   // A male voice with no second voice to fall back to gets one retry, so a
   // single dropped connection does not drop him to the deepened fallback
@@ -1520,16 +1680,13 @@
         limit.toLocaleString("en-US") +
         " characters left. Voice previews are always free.";
     $("openPay").textContent = currentPlan === "unlimited" ? "View Plans" : "Upgrade Plan";
-    $("homePriceStarter").textContent = "$" + STARTER_PRICE_USD;
-    $("homePriceUnlimited").textContent = "$" + UNLIMITED_PRICE_USD;
-    $("payPriceStarter").textContent = "$" + STARTER_PRICE_USD;
-    $("payPriceUnlimited").textContent = "$" + UNLIMITED_PRICE_USD;
+    if (typeof applyCurrency === "function") applyCurrency(currencyMode, false);
     if ($("setPlan")) $("setPlan").value = planDisplayName();
     if ($("statPlan")) $("statPlan").textContent =
       currentPlan === "unlimited" ? "Unlimited" :
       currentPlan === "starter" ? "50,000 Characters" : "Free";
-    if ($("statPrice")) $("statPrice").textContent =
-      "$" + STARTER_PRICE_USD + " / $" + UNLIMITED_PRICE_USD;
+    if ($("statPrice") && typeof priceText === "function")
+      $("statPrice").textContent = priceText("starter") + " / " + priceText("unlimited");
     if ($("statChars")) $("statChars").textContent = freeUsed;
     var freeLi = document.querySelector(".compare li");
     if (freeLi) freeLi.textContent = "Up to " + FREE_CHARS + " characters of voice in total";
@@ -1641,7 +1798,7 @@
       upiBtn.classList.remove("disabled");
       if (window.QRCode){
         qrBox.textContent = "";
-        new QRCode(qrBox, { text: upiUrl, width: 170, height: 170,
+        new QRCode(qrBox, { text: upiUrl, width: 150, height: 150,
                             correctLevel: QRCode.CorrectLevel.M });
       } else {
         qrBox.textContent = "Scanner could not load — please refresh the page.";
@@ -1664,6 +1821,85 @@
       }
     });
   });
+  // ---- Pricing currency by country: India = ₹ + UPI, else $ + PayPal ----
+  var currencyMode = document.documentElement.getAttribute("data-currency") === "INR"
+    ? "INR" : "USD";
+  var currencyManual = false;
+  try { currencyManual = !!localStorage.getItem("aiVoiceCurrency"); } catch (e) {}
+  function priceText(plan){
+    if (plan === "free") return currencyMode === "INR" ? "₹0" : "$0";
+    return currencyMode === "INR"
+      ? "₹" + planPriceInr(plan).toLocaleString("en-IN")
+      : "$" + planPriceUsd(plan);
+  }
+  function applyCurrency(mode, manual){
+    currencyMode = mode === "INR" ? "INR" : "USD";
+    if (manual){
+      currencyManual = true;
+      try { localStorage.setItem("aiVoiceCurrency", currencyMode); } catch (e) {}
+    }
+    document.documentElement.setAttribute("data-currency", currencyMode);
+    var inr = currencyMode === "INR";
+    document.querySelectorAll("[data-currency-btn]").forEach(function(btn){
+      btn.setAttribute("aria-pressed",
+        btn.getAttribute("data-currency-btn") === currencyMode ? "true" : "false");
+    });
+    ["homePriceStarter","payPriceStarter"].forEach(function(id){
+      if ($(id)) $(id).textContent = priceText("starter");
+    });
+    ["homePriceUnlimited","payPriceUnlimited"].forEach(function(id){
+      if ($(id)) $(id).textContent = priceText("unlimited");
+    });
+    document.querySelectorAll('[data-select-plan="free"] .amt').forEach(function(el){
+      el.textContent = priceText("free");
+    });
+    document.querySelectorAll(".price-inr").forEach(function(el){
+      var card = el.closest("[data-select-plan]");
+      var plan = card ? card.getAttribute("data-select-plan") : "";
+      el.textContent = plan === "free" ? "Free forever"
+        : inr ? "Pay securely with UPI" : "Pay securely with PayPal";
+    });
+    document.querySelectorAll(".pay-feature").forEach(function(el){
+      el.textContent = inr ? "Pay securely with UPI" : "Pay securely with PayPal";
+    });
+    document.querySelectorAll(".checkout-box > .checkout-secure").forEach(function(el){
+      el.textContent = inr
+        ? "Scan the UPI QR code or tap Pay with UPI App — the exact amount is already filled in."
+        : "Secure checkout with PayPal in US dollars.";
+    });
+    if ($("plansSub")) $("plansSub").textContent = inr
+      ? "Choose a plan, then pay with UPI in the checkout box below."
+      : "Choose a plan, then pay with PayPal in the checkout box below.";
+    if ($("payNote")) $("payNote").textContent = inr
+      ? "Prices are in Indian rupees (₹800 / ₹1,500). Pay with any UPI app — Google Pay, PhonePe or Paytm."
+      : "Prices are in US dollars ($10 / $20). Pay securely with PayPal from anywhere in the world.";
+    if ($("payStep1")) $("payStep1").textContent = inr
+      ? "Scan the QR code for your selected plan, or tap Pay with UPI App."
+      : "Tap the PayPal button for your selected plan and complete the payment.";
+    if ($("helpActivation")) $("helpActivation").innerHTML =
+      "<strong>How do paid plans activate?</strong> The " + priceText("starter") +
+      " plan includes 50,000 characters and the " + priceText("unlimited") +
+      " plan is Unlimited. After paying, send the payment screenshot or transaction ID " +
+      "to our support team — enter the activation code you receive and your plan " +
+      "turns on instantly.";
+    if ($("statPrice")) $("statPrice").textContent =
+      priceText("starter") + " / " + priceText("unlimited");
+    if (typeof selectedPlan !== "undefined") selectPlan(selectedPlan);
+  }
+  document.querySelectorAll("[data-currency-btn]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      applyCurrency(btn.getAttribute("data-currency-btn"), true);
+    });
+  });
+  // Server country check (header/IP); manual choice always wins. If the
+  // server cannot tell, the timezone/language guess from <head> stays.
+  if (!currencyManual){
+    fetch("/api/geo").then(function(r){ return r.json(); }).then(function(d){
+      if (d && (d.currency === "INR" || d.currency === "USD") &&
+          d.currency !== currencyMode) applyCurrency(d.currency, false);
+    }).catch(function(){});
+  }
+
   // ---- Plan selection (Free / Starter / Unlimited, one at a time) ----
   var selectedPlan = "starter";
   function selectedPlanName(plan){
@@ -1686,15 +1922,19 @@
         p === "free" ? "Select Free Plan" : "Select This Plan";
     });
     var summary = plan === "free"
-      ? "Selected: <strong>Free Plan — $0</strong>. No payment needed — press Start Free."
-      : "Selected: <strong>" + selectedPlanName(plan) + " — $" +
-        planPriceUsd(plan) + " / ₹" +
-        planPriceInr(plan).toLocaleString("en-IN") + "</strong>. " +
-        "PayPal ($" + planPriceUsd(plan) + ") and the UPI scanner (₹" +
-        planPriceInr(plan).toLocaleString("en-IN") +
-        ") on the selected plan are ready below.";
+      ? "Selected: <strong>Free Plan — " + priceText("free") +
+        "/month</strong>. No payment needed."
+      : "Selected: <strong>" + selectedPlanName(plan) + " — " +
+        priceText(plan) + "/month</strong>. " +
+        (currencyMode === "INR"
+          ? "Pay below with UPI (" + priceText(plan) + ")."
+          : "Pay below with PayPal (" + priceText(plan) + ").");
     ["homeSelectedCheckout","paySelectedCheckout"].forEach(function(id){
       if ($(id)) $(id).innerHTML = summary;
+    });
+    // Checkout box shows payment only for the selected plan.
+    document.querySelectorAll("[data-checkout-panel]").forEach(function(panel){
+      panel.hidden = panel.getAttribute("data-checkout-panel") !== plan;
     });
   }
   document.querySelectorAll("[data-select-plan]").forEach(function(card){
@@ -1735,6 +1975,7 @@
   selectPlan(selectedPlan);
   renderPayment();
   updatePlan();
+  applyCurrency(currencyMode, false);
 
   // ===== App shell: home / log in / dashboard / owner control =====
   var currentUser = null, pendingView = "generator", authMode = "login";
@@ -2904,7 +3145,7 @@
       "Generating, listening and saving always work.";
   }
   var previewAudio = new Audio();
-  var previewCache = {}, previewKey = null, previewLoadingKey = null, previewGen = 0;
+  var previewKey = null, previewLoadingKey = null, previewGen = 0;
   function updatePreviewIcons(){
     voiceGrid.querySelectorAll(".voice-play").forEach(function(btn){
       var key = btn.getAttribute("data-key");
@@ -3027,13 +3268,25 @@
       stopPreview(); return;
     }
     if (playing) stopAudio();
-    // All browsers: try the natural voice first (Chrome, Edge, Firefox,
-    // Safari); if a browser blocks it, fall back to the browser's own
-    // best Bangla/Hindi voice, then to the standard voice.
-    if (previewCache[key]){ playPreview(key, previewCache[key], voice); return; }
+    // Cached sample first: preloaded, so the tap plays at once. Only if the
+    // sample cannot load do we synthesize live, then fall back to the
+    // browser's own voice / standard voice as before.
+    var lg = lang;
+    var readyUrl = sampleUrls[sampleCacheKey(lg, voice)];
+    if (readyUrl){ playPreview(key, readyUrl, voice); return; }
     previewLoadingKey = key;
     updatePreviewIcons();
-    var text = normalizeText(previewText(voice), lang);
+    fetchSample(lg, voice).then(function(url){
+      if (gen !== previewGen) return;
+      previewLoadingKey = null;
+      playPreview(key, url, voice);
+    }).catch(function(){
+      if (gen !== previewGen) return;
+      previewLiveFallback(key, voice, lg, gen);
+    });
+  }
+  function previewLiveFallback(key, voice, lg, gen){
+    var text = normalizeText(guestPreviewText(voice, lg), lg);
     var attempts = neuralAttempts(voice);
     var tryAt = function(i){
       if (i >= attempts.length) return Promise.reject(new Error("no voice"));
@@ -3047,9 +3300,10 @@
     };
     tryAt(0).then(function(blob){
       if (gen !== previewGen) return;
-      previewCache[key] = URL.createObjectURL(blob);
+      var url = URL.createObjectURL(blob);
+      sampleUrls[sampleCacheKey(lg, voice)] = url;
       previewLoadingKey = null;
-      playPreview(key, previewCache[key], voice);
+      playPreview(key, url, voice);
     }).catch(function(){
       if (gen !== previewGen) return;
       ensureVoices().then(function(){
@@ -3059,7 +3313,7 @@
           speakLocalPreview(key, voice, browserVoice); return;
         }
         previewLoadingKey = null;
-        playPreview(key, googleUrl(normalizeText(text, lang)), voice);
+        playPreview(key, googleUrl(normalizeText(text, lg)), voice);
       });
     });
   }
@@ -3086,6 +3340,7 @@
       select.querySelector(".vname").textContent = voice.name;
       select.querySelector(".vplace").textContent = voice.place;
       select.addEventListener("click", function(){ previewVoice(index); });
+      bindSamplePreload(card, lang, voice);
       card.appendChild(play);
       card.appendChild(select);
       voiceGrid.appendChild(card);
@@ -3100,6 +3355,7 @@
     settingsChanged("voice");
   }
   renderVoices();
+  scheduleSamplePreload(lang);
   updateVoiceNote();
   showEdgeNote();
 
@@ -3121,6 +3377,7 @@
     $("langHi").setAttribute("aria-pressed", l==="hi" ? "true" : "false");
     textEl.lang = l;
     updateCount(); renderVoices(); updateVoiceNote();
+    scheduleSamplePreload(l);
     settingsChanged("lang");
   }
   $("langEn").addEventListener("click", function(){ setLang("en"); });
@@ -4214,7 +4471,6 @@
   var guestAudio = new Audio();
   guestAudio.preload = "auto";
   var guestKey = null, guestLoadingKey = null, guestGen = 0, guestQueue = [];
-  var guestCache = {};
   var guestTextEl = $("guestText"), guestStatusEl = $("guestStatus"),
       guestListenBtn = $("guestListen"), guestGrid = $("guestVoiceGrid");
 
@@ -4334,16 +4590,35 @@
       }, 50);
     });
   }
-  // Natural voice first in every browser; browser voice, then standard voice.
+  // Artist samples come from the preloaded server cache and play at once;
+  // custom text is synthesized live. Natural voice first in every browser;
+  // browser voice, then standard voice, as fallback.
   function guestSpeak(rawText, voice, lg, key, onStart){
     var gen = ++guestGen;
     var text = normalizeText(rawText, lg);
-    var cacheKey = key !== "custom" ? lg + ":" + key : null;
-    if (cacheKey && guestCache[cacheKey]){
-      if (onStart) onStart();
-      playGuestSrc(guestCache[cacheKey], voice, key);
+    var isSample = key !== "custom";
+    if (isSample){
+      var readyUrl = sampleUrls[sampleCacheKey(lg, voice)];
+      if (readyUrl){
+        if (onStart) onStart();
+        playGuestSrc(readyUrl, voice, key);
+        return;
+      }
+      guestLoadingKey = key;
+      updateGuestIcons();
+      fetchSample(lg, voice).then(function(url){
+        if (gen !== guestGen) return;
+        if (onStart) onStart();
+        playGuestSrc(url, voice, key);
+      }).catch(function(){
+        if (gen !== guestGen) return;
+        guestLiveSpeak(text, voice, lg, key, gen, onStart, true);
+      });
       return;
     }
+    guestLiveSpeak(text, voice, lg, key, gen, onStart, false);
+  }
+  function guestLiveSpeak(text, voice, lg, key, gen, onStart, isSample){
     guestLoadingKey = key;
     updateGuestIcons();
     var attempts = neuralAttempts(voice);
@@ -4357,7 +4632,7 @@
     tryAt(0).then(function(blob){
       if (gen !== guestGen) return;
       var url = URL.createObjectURL(blob);
-      if (cacheKey) guestCache[cacheKey] = url;
+      if (isSample) sampleUrls[sampleCacheKey(lg, voice)] = url;
       if (onStart) onStart();
       playGuestSrc(url, voice, key);
     }).catch(function(){
@@ -4388,6 +4663,7 @@
       select.querySelector(".vname").textContent = voice.name;
       select.querySelector(".vplace").textContent = voice.place;
       select.addEventListener("click", function(){ guestPreview(index); });
+      bindSamplePreload(card, guestLang, voice);
       card.appendChild(play);
       card.appendChild(select);
       guestGrid.appendChild(card);
@@ -4416,6 +4692,7 @@
     guestTextEl.lang = l;
     renderGuestVoices();
     updateGuestMeta();
+    scheduleSamplePreload(l);
   }
   $("guestLangEn").addEventListener("click", function(){ setGuestLang("en"); });
   $("guestLangBn").addEventListener("click", function(){ setGuestLang("bn"); });
@@ -4449,6 +4726,7 @@
   $("guestLoginBtn").addEventListener("click", function(){ startFlow("generator"); });
   renderGuestVoices();
   updateGuestMeta();
+  scheduleSamplePreload(guestLang);
   // Coming back from PayPal checkout
   var ppResult = new URLSearchParams(window.location.search).get("paypal");
   if (ppResult === "success" || ppResult === "cancel"){
