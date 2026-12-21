@@ -327,6 +327,21 @@
   .creation .cinfo{min-width:0;flex:1}
   .creation .ctitle{font-weight:700;font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .creation .cmeta{color:var(--muted);font-size:14px;margin-top:2px}
+  .creation .cactions{display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+  .creation .cactions button{font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;
+    min-height:42px;padding:8px 14px;border-radius:11px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink)}
+  .creation .cactions button:hover{border-color:#8b5cf6;color:#6d28d9}
+  .creation .cactions .cdel:hover{border-color:#e11d48;color:#e11d48}
+  .history-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    flex-wrap:wrap;margin-bottom:14px}
+  .history-bar .hcount{color:var(--muted);font-size:15px}
+  .history-bar button{font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;
+    min-height:42px;padding:8px 16px;border-radius:11px;border:1.5px solid var(--line);
+    background:var(--card);color:#e11d48}
+  .history-status{color:var(--muted);font-size:15px;margin:0 0 12px}
+  .history-status.err{color:#e11d48}
+  @media (max-width:640px){.creation{flex-wrap:wrap}.creation .cactions{width:100%;justify-content:flex-start}}
   .empty{color:var(--muted);font-size:16.5px;line-height:1.65;text-align:center;padding:30px 16px}
   .owner-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   .stat{background:var(--indigo-soft);border-radius:18px;padding:18px;text-align:center}
@@ -698,7 +713,7 @@
           Voice Generator</button>
         <button type="button" data-dash="creations">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-          My Creations</button>
+          My Voice / History</button>
         <button type="button" data-dash="plans">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8l4 4 5-6 5 6 4-4v10H3z"/></svg>
           Plans &amp; Upgrade</button>
@@ -831,12 +846,18 @@
 
         <div id="view-creations" hidden>
           <div class="dash-head">
-            <h2>My Creations</h2>
-            <p>Voices you generate in this session will appear here.</p>
+            <h2>My Voice / History</h2>
+            <p>Every voice you generate is saved here automatically. Listen, download or delete any of them, any time.</p>
           </div>
+          <div class="history-bar">
+            <span class="hcount" id="historyCount"></span>
+            <button type="button" id="historyClearAll" hidden>Delete All</button>
+          </div>
+          <p class="history-status" id="historyStatus" role="status" aria-live="polite"></p>
           <div id="creationList">
-            <p class="empty">No voices generated yet.<br>Create your first one in the Voice Generator.</p>
+            <p class="empty">No voices saved yet.<br>Create your first one in the Voice Generator — it will be saved here.</p>
           </div>
+          <p class="note">Saved voices stay in this browser on this device, under your login email. Clearing browser data will remove them, so download the important ones.</p>
         </div>
 
         <div id="view-owner" hidden>
@@ -1162,6 +1183,7 @@
       if (btn.getAttribute("data-dash") === view) btn.setAttribute("aria-current","page");
       else btn.removeAttribute("aria-current");
     });
+    if (view === "creations") renderHistory();
   }
   function setAuthMode(mode){
     authMode = mode;
@@ -1214,7 +1236,7 @@
   });
   function logout(){
     currentUser = null;
-    stopAudio(); stopPreview();
+    stopAudio(); stopPreview(); stopHistoryAudio();
     $("userChip").classList.remove("show");
     $("authButtons").hidden = false;
     $("authPass").value = "";
@@ -1324,6 +1346,7 @@
     $("setName").value = name;
     $("setEmail").value = email;
     updatePlan();
+    renderHistory();
     showDash(pendingView || "generator");
   }
   $("otpPanel").addEventListener("submit", function(ev){
@@ -1393,36 +1416,266 @@
     });
   });
 
-  // My Creations (this session)
+  // ===== My Voice / History (saved in this browser, per login email) =====
+  // The real MP3 of every generated voice is stored in IndexedDB, so it
+  // survives closing the page: listen, download or delete it later.
+  // (Server-side storage for all devices comes with the database login.)
+  var HISTORY_MAX = 50;  // keep the newest 50 voices per user
+  var historyAudio = new Audio();
+  historyAudio.preload = "auto";
+  var historyPlayingId = null, historyObjectUrl = null;
+  var historyDbPromise = null;
+
+  function historyOwner(){
+    return currentUser && currentUser.email
+      ? currentUser.email.trim().toLowerCase() : "";
+  }
+  function historyDb(){
+    if (historyDbPromise) return historyDbPromise;
+    historyDbPromise = new Promise(function(resolve, reject){
+      if (!window.indexedDB){ reject(new Error("no indexeddb")); return; }
+      var req = indexedDB.open("ai-voice-history", 1);
+      req.onupgradeneeded = function(){
+        var db = req.result;
+        if (!db.objectStoreNames.contains("voices")){
+          var store = db.createObjectStore("voices", { keyPath: "id" });
+          store.createIndex("owner", "owner", { unique: false });
+        }
+      };
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error || new Error("db error")); };
+    });
+    return historyDbPromise;
+  }
+  function historyTx(mode, work){
+    return historyDb().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction("voices", mode);
+        var req = work(tx.objectStore("voices"));
+        tx.oncomplete = function(){ resolve(req ? req.result : null); };
+        tx.onerror = function(){ reject(tx.error || new Error("db error")); };
+        tx.onabort = function(){ reject(tx.error || new Error("db aborted")); };
+      });
+    });
+  }
+  function historyAll(){
+    var owner = historyOwner();
+    if (!owner) return Promise.resolve([]);
+    return historyTx("readonly", function(store){
+      return store.index("owner").getAll(owner);
+    }).then(function(rows){
+      return (rows || []).sort(function(a, b){ return b.createdAt - a.createdAt; });
+    });
+  }
+  function historyPut(record){
+    return historyTx("readwrite", function(store){ return store.put(record); });
+  }
+  function historyDelete(id){
+    return historyTx("readwrite", function(store){ return store.delete(id); });
+  }
+  function historyStatus(msg, isErr){
+    var el = $("historyStatus");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.className = "history-status" + (isErr ? " err" : "");
+  }
+  function stopHistoryAudio(){
+    historyAudio.pause();
+    historyAudio.removeAttribute("src");
+    if (historyObjectUrl){ URL.revokeObjectURL(historyObjectUrl); historyObjectUrl = null; }
+    historyPlayingId = null;
+    document.querySelectorAll(".creation .cplay").forEach(function(btn){
+      btn.textContent = "▶";
+      btn.setAttribute("aria-label", "Play this voice");
+    });
+  }
+  historyAudio.addEventListener("ended", stopHistoryAudio);
+
+  function renderHistory(){
+    var list = $("creationList");
+    if (!list) return Promise.resolve();
+    return historyAll().then(function(rows){
+      stopHistoryAudio();
+      list.innerHTML = "";
+      $("historyCount").textContent = rows.length
+        ? rows.length + (rows.length === 1 ? " saved voice" : " saved voices")
+        : "";
+      $("historyClearAll").hidden = !rows.length;
+      if (!rows.length){
+        var empty = document.createElement("p");
+        empty.className = "empty";
+        empty.innerHTML = "No voices saved yet.<br>Create your first one in the " +
+          "Voice Generator — it will be saved here automatically.";
+        list.appendChild(empty);
+        return;
+      }
+      rows.forEach(function(rec){
+        var item = document.createElement("div");
+        item.className = "creation";
+
+        var play = document.createElement("button");
+        play.type = "button"; play.className = "cplay"; play.textContent = "▶";
+        play.setAttribute("aria-label", "Play this voice");
+        play.addEventListener("click", function(){
+          if (historyPlayingId === rec.id && !historyAudio.paused){
+            stopHistoryAudio();
+            return;
+          }
+          stopAudio(); stopPreview();
+          stopHistoryAudio();
+          historyObjectUrl = URL.createObjectURL(rec.blob);
+          historyAudio.src = historyObjectUrl;
+          historyPlayingId = rec.id;
+          play.textContent = "⏸";
+          play.setAttribute("aria-label", "Pause this voice");
+          historyAudio.play().catch(function(){
+            stopHistoryAudio();
+            historyStatus("Could not play this voice. Try downloading it instead.", true);
+          });
+        });
+
+        var info = document.createElement("div");
+        info.className = "cinfo";
+        var title = document.createElement("div");
+        title.className = "ctitle";
+        title.textContent = rec.text.slice(0, 80);
+        title.title = rec.text;
+        var meta = document.createElement("div");
+        meta.className = "cmeta";
+        var when = new Date(rec.createdAt);
+        meta.textContent = rec.langName + " • " + rec.voiceName + " • " +
+          rec.chars + " characters • " +
+          when.toLocaleDateString([], {day:"numeric", month:"short", year:"numeric"}) +
+          ", " + when.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+        info.appendChild(title); info.appendChild(meta);
+
+        var actions = document.createElement("div");
+        actions.className = "cactions";
+        var dl = document.createElement("button");
+        dl.type = "button"; dl.textContent = "⬇ Download";
+        dl.addEventListener("click", function(){
+          downloadBlob(rec.blob, rec.filename || "my-voice.mp3");
+          historyStatus("Downloading ✅ Find the MP3 in your Downloads folder.");
+        });
+        var del = document.createElement("button");
+        del.type = "button"; del.className = "cdel"; del.textContent = "Delete";
+        del.addEventListener("click", function(){
+          if (!window.confirm("Delete this saved voice? This cannot be undone.")) return;
+          if (historyPlayingId === rec.id) stopHistoryAudio();
+          historyDelete(rec.id).then(function(){
+            historyStatus("Deleted ✅");
+            return renderHistory();
+          }).catch(function(){
+            historyStatus("Could not delete this voice. Please try again.", true);
+          });
+        });
+        actions.appendChild(dl); actions.appendChild(del);
+
+        item.appendChild(play); item.appendChild(info); item.appendChild(actions);
+        list.appendChild(item);
+      });
+    }).catch(function(){
+      historyStatus("Saved voices could not be loaded in this browser. " +
+        "Download each voice with Save MP3 after generating it.", true);
+    });
+  }
+  $("historyClearAll").addEventListener("click", function(){
+    if (!window.confirm("Delete ALL your saved voices? This cannot be undone.")) return;
+    stopHistoryAudio();
+    historyAll().then(function(rows){
+      var seq = Promise.resolve();
+      rows.forEach(function(rec){
+        seq = seq.then(function(){ return historyDelete(rec.id); });
+      });
+      return seq;
+    }).then(function(){
+      historyStatus("All saved voices deleted ✅");
+      return renderHistory();
+    }).catch(function(){
+      historyStatus("Could not delete all voices. Please try again.", true);
+    });
+  });
+
+  // Build one MP3 blob from the parts of the voice just generated.
+  // Neural parts already hold blobs; fallback parts are fetched.
+  function historyBlobFromParts(myParts){
+    var neural = myParts.filter(function(p){ return p.engine === "neural" && p.blob; });
+    if (neural.length === myParts.length && neural.length){
+      return Promise.resolve(new Blob(
+        neural.map(function(p){ return p.blob; }), { type: "audio/mpeg" }));
+    }
+    var blobs = [], seq = Promise.resolve();
+    myParts.forEach(function(part){
+      seq = seq.then(function(){
+        if (part.blob){ blobs.push(part.blob); return null; }
+        return fetchGoogleBlob(part.remoteUrl).then(function(b){ blobs.push(b); });
+      });
+    });
+    return seq.then(function(){
+      if (!blobs.length) throw new Error("no audio parts");
+      return new Blob(blobs, { type: "audio/mpeg" });
+    });
+  }
+
   function addCreation(raw){
     genCount++;
     if ($("statGen")) $("statGen").textContent = genCount;
-    var list = $("creationList");
-    var empty = list.querySelector(".empty");
-    if (empty) empty.remove();
-    var item = document.createElement("div");
-    item.className = "creation";
-    var play = document.createElement("button");
-    play.type = "button"; play.className = "cplay"; play.textContent = "▶";
-    play.setAttribute("aria-label", "Play this voice");
-    play.addEventListener("click", function(){
-      showDash("generator");
-      if (parts.length && !playing) playBtn.click();
-    });
-    var info = document.createElement("div");
-    info.className = "cinfo";
-    var title = document.createElement("div");
-    title.className = "ctitle";
-    title.textContent = raw.slice(0, 60);
-    var meta = document.createElement("div");
-    meta.className = "cmeta";
-    var now = new Date();
-    meta.textContent = LANG_NAMES[lang] + " • " +
-      currentVoice().name + " • " + raw.length + " characters • " +
-      now.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
-    info.appendChild(title); info.appendChild(meta);
-    item.appendChild(play); item.appendChild(info);
-    list.insertBefore(item, list.firstChild);
+    var owner = historyOwner();
+    if (!owner) return;
+    var myParts = parts;          // this generation's parts (filled in place)
+    var myGen = genId;
+    var voice = currentVoice();
+    var record = {
+      id: Date.now() + "-" + Math.random().toString(36).slice(2, 9),
+      owner: owner,
+      text: raw,
+      lang: lang,
+      langName: LANG_NAMES[lang],
+      voiceName: voice.name,
+      gender: gender,
+      chars: raw.length,
+      createdAt: Date.now(),
+      filename: LANG_NAMES[lang].toLowerCase() + "-" + gender + "-voice-" +
+        new Date().toISOString().slice(0, 10) + "-" +
+        String(new Date().getHours()).padStart(2, "0") +
+        String(new Date().getMinutes()).padStart(2, "0") + ".mp3",
+      blob: null
+    };
+    // Long voices generate part by part: wait until every part is ready
+    // (or a newer generation replaces this one), then save the whole MP3.
+    var waited = 0;
+    (function waitReady(){
+      var allReady = myParts.length && myParts.every(function(p){
+        return p.ready && (p.blob || p.remoteUrl);
+      });
+      var superseded = myGen !== genId;
+      if (!allReady && !superseded && waited < 15 * 60 * 1000){
+        waited += 600;
+        setTimeout(waitReady, 600);
+        return;
+      }
+      var usable = myParts.filter(function(p){ return p.blob || p.remoteUrl; });
+      if (!usable.length) return;
+      historyBlobFromParts(usable).then(function(blob){
+        record.blob = blob;
+        return historyPut(record);
+      }).then(function(){
+        // Keep only the newest HISTORY_MAX voices for this user.
+        return historyAll().then(function(rows){
+          var seq = Promise.resolve();
+          rows.slice(HISTORY_MAX).forEach(function(old){
+            seq = seq.then(function(){ return historyDelete(old.id); });
+          });
+          return seq;
+        });
+      }).then(function(){
+        historyStatus("Voice saved to My Voice / History ✅");
+        if (!$("view-creations").hidden) renderHistory();
+      }).catch(function(){
+        historyStatus("This voice could not be saved to History " +
+          "(browser storage may be full). Use Save MP3 to download it.", true);
+      });
+    })();
   }
 
   // Owner dashboard: PIN, then customize UPI / price / free limit live
