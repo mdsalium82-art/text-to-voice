@@ -327,6 +327,16 @@
   .pass-eye[aria-pressed="true"] .eye-off{display:block}
   .auth-wrap .btn{width:100%;min-height:56px;font-size:18px;border-radius:14px}
   .auth-note{text-align:center;color:var(--muted);font-size:14px;line-height:1.6;margin:14px 0 0}
+  /* ===== Sign in with Google ===== */
+  .google-auth{margin:0 0 18px;text-align:center}
+  .google-btn{display:flex;justify-content:center;min-height:44px}
+  .google-status{min-height:22px;color:var(--muted);font-size:14.5px;line-height:1.5;margin:8px 0 0}
+  .google-status.err{color:var(--red);font-weight:600}
+  .google-status.ok{color:var(--indigo);font-weight:700}
+  .auth-divider{display:flex;align-items:center;gap:12px;color:var(--muted);
+    font-size:14px;font-weight:600;margin:2px 0 18px}
+  .auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--line)}
+  .avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
   .dash{display:grid;grid-template-columns:238px 1fr;gap:18px;align-items:start}
   .sidebar{background:var(--card);border:1px solid var(--line);border-radius:24px;
     box-shadow:var(--shadow);padding:16px 12px;position:sticky;top:78px}
@@ -705,8 +715,8 @@
       <p><strong>Can I listen without logging in?</strong> Yes — in “Listen Free — No Login
          Needed” on this page, tap any voice to hear it, or type a short line and press
          “Listen Free”. Log in for longer text, emotion styles and MP3 saving.</p>
-      <p><strong>How do I generate a voice?</strong> Sign up or log in with your email,
-         verify the 6-digit code, then in the dashboard enter your text, pick a voice and
+      <p><strong>How do I generate a voice?</strong> Sign in with Google, or sign up /
+         log in with your email and verify the 6-digit code, then in the dashboard enter your text, pick a voice and
          press “Generate Voice”. Listen first, and save the MP3 if you like it.
          Light Mode and Dark Mode are in Settings inside the dashboard.</p>
       <p><strong>Which browsers does it work in?</strong> All of them — Chrome, Edge, Firefox
@@ -725,6 +735,11 @@
     <div class="card auth-wrap">
       <h2 id="authTitle">Welcome Back</h2>
       <p class="sub" id="authSub">Log in to open your dashboard — generate and listen to voices there.</p>
+      <div class="google-auth" id="googleAuth">
+        <div class="google-btn" id="googleButton" aria-label="Sign in with Google"></div>
+        <p class="google-status" id="googleStatus" role="status" aria-live="polite"></p>
+      </div>
+      <div class="auth-divider" id="authDivider"><span>or continue with email</span></div>
       <div class="auth-tabs" id="authTabs" role="group" aria-label="Log in or sign up">
         <button type="button" id="tabLogin" aria-pressed="true">Log In</button>
         <button type="button" id="tabSignup" aria-pressed="false">Sign Up</button>
@@ -1080,6 +1095,7 @@
 <footer>AI Voice — natural English, Bangla &amp; Hindi voice generator. Works in all browsers: Chrome, Edge, Firefox and Safari.</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 (function(){
   "use strict";
@@ -1448,8 +1464,10 @@
   });
   function logout(){
     currentUser = null;
+    try { localStorage.removeItem("aiVoiceToken"); } catch(e){}
     stopAudio(); stopPreview(); stopHistoryAudio();
     $("userChip").classList.remove("show");
+    $("userAvatar").textContent = "A";
     $("authButtons").hidden = false;
     $("authPass").value = "";
     resetPassVisibility();
@@ -1481,6 +1499,88 @@
     if (schemeQuery.addEventListener) schemeQuery.addEventListener("change", onSchemeChange);
     else if (schemeQuery.addListener) schemeQuery.addListener(onSchemeChange);
   }
+
+  // ===== Sign in with Google (Google Identity Services) =====
+  // The button is Google's official one. It returns a signed ID token
+  // ("credential"); we send it to OUR server, which verifies it with Google
+  // before any login happens. Name/email are never trusted from the browser.
+  var googleSigningIn = false;
+  function setGoogleStatus(msg, kind){
+    var s = $("googleStatus");
+    s.textContent = msg || "";
+    s.className = "google-status" + (kind ? " " + kind : "");
+  }
+  function handleGoogleCredential(response){
+    if (googleSigningIn) return;
+    if (!response || !response.credential){
+      setGoogleStatus("Google sign-in did not finish. Please try again.", "err");
+      return;
+    }
+    googleSigningIn = true;
+    setGoogleStatus("Signing in with Google…", "");
+    fetch("/api/auth/google", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({credential: response.credential})})
+      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
+      .then(function(res){
+        googleSigningIn = false;
+        if (!res.ok || !res.d || !res.d.email){
+          setGoogleStatus((res.d && res.d.error) ||
+            "Google sign-in could not be verified. Please try again.", "err");
+          return;
+        }
+        try { localStorage.setItem("aiVoiceToken", res.d.token || ""); } catch(e){}
+        setGoogleStatus("", "");
+        resetOtpPanel();
+        completeLogin(res.d.name || res.d.email.split("@")[0], res.d.email,
+                      res.d.picture || "", "google");
+      })
+      .catch(function(){
+        googleSigningIn = false;
+        setGoogleStatus("Could not reach the server. Check your internet and try again.", "err");
+      });
+  }
+  function initGoogleSignIn(clientId, triesLeft){
+    if (window.google && google.accounts && google.accounts.id){
+      google.accounts.id.initialize({
+        client_id: clientId,
+        callback: handleGoogleCredential,
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+      var wrap = $("googleButton");
+      wrap.innerHTML = "";
+      google.accounts.id.renderButton(wrap, {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        logo_alignment: "left",
+        width: Math.min(360, Math.max(240, wrap.clientWidth || 320))
+      });
+      setGoogleStatus("", "");
+      return;
+    }
+    if (triesLeft > 0){
+      setTimeout(function(){ initGoogleSignIn(clientId, triesLeft - 1); }, 250);
+    } else {
+      setGoogleStatus("Google sign-in could not load. Please use email login below.", "err");
+    }
+  }
+  fetch("/api/auth/config")
+    .then(function(r){ return r.json(); })
+    .then(function(cfg){
+      if (cfg && cfg.googleConfigured && cfg.googleClientId){
+        initGoogleSignIn(cfg.googleClientId, 40);
+      } else {
+        // Button area stays, but say plainly it is not switched on yet;
+        // email login below keeps working.
+        setGoogleStatus("Google sign-in is being set up — please use email login below for now.", "");
+      }
+    })
+    .catch(function(){
+      setGoogleStatus("Google sign-in could not load. Please use email login below.", "err");
+    });
 
   // ===== Email OTP verification (after sign in / sign up) =====
   var pendingAuth = null, otpTimer = null, otpSending = false;
@@ -1550,6 +1650,8 @@
     pendingAuth = { name: name, email: email };
     $("authForm").hidden = true;
     $("authTabs").hidden = true;
+    $("googleAuth").hidden = true;
+    $("authDivider").hidden = true;
     $("authNote").hidden = true;
     $("otpPanel").hidden = false;
     $("authTitle").textContent = "Verify Your Email";
@@ -1565,14 +1667,26 @@
     $("otpPanel").hidden = true;
     $("authForm").hidden = false;
     $("authTabs").hidden = false;
+    $("googleAuth").hidden = false;
+    $("authDivider").hidden = false;
     $("authNote").hidden = false;
     clearOtpBoxes();
     setOtpStatus("");
   }
-  function completeLogin(name, email){
-    currentUser = { name: name, email: email };
+  function completeLogin(name, email, picture, provider){
+    currentUser = { name: name, email: email, picture: picture || "",
+                    provider: provider || "email" };
     $("userName").textContent = name;
-    $("userAvatar").textContent = (name.charAt(0) || "A").toUpperCase();
+    if (picture){
+      var img = document.createElement("img");
+      img.src = picture;
+      img.alt = "";
+      img.referrerPolicy = "no-referrer";
+      $("userAvatar").textContent = "";
+      $("userAvatar").appendChild(img);
+    } else {
+      $("userAvatar").textContent = (name.charAt(0) || "A").toUpperCase();
+    }
     $("userChip").classList.add("show");
     $("authButtons").hidden = true;
     $("setName").value = name;
