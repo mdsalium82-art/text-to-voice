@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-build" content="2026-12-21-newtext2">
+<meta name="app-build" content="2026-12-21-dashboard-ui1">
 <meta name="color-scheme" content="light dark">
 <script>
   // Start in the phone/computer's own mode; Settings can switch it after that.
@@ -792,6 +792,179 @@
     .seg{max-width:100%}
     .seg button{padding:8px 17px;font-size:16.5px}
   }
+
+  /* ===== Screenshot dashboard UI: white / light-purple app shell ===== */
+  body{background:linear-gradient(180deg,#f7f4ff 0,#efeaff 100%)}
+  :root[data-theme="dark"] body{background:var(--bg)}
+  .topnav{background:rgba(255,255,255,.96);border-bottom:1px solid #e9e2fb}
+  :root[data-theme="dark"] .topnav{background:var(--card);border-color:var(--line)}
+  .topnav-in{max-width:1240px;padding:13px 22px;position:relative}
+  .logo{font-size:23px;font-weight:800;letter-spacing:-.02em}
+  .notify-btn{display:none;width:44px;height:44px;border:0;border-radius:50%;
+    background:transparent;color:var(--ink);cursor:pointer;align-items:center;
+    justify-content:center;margin-left:auto}
+  .notify-btn.show{display:flex}
+  .notify-btn:hover{background:var(--indigo-soft);color:var(--indigo)}
+  .notify-panel{position:absolute;right:22px;top:68px;width:min(340px,calc(100vw - 32px));
+    background:var(--card);border:1px solid var(--line);border-radius:18px;
+    box-shadow:0 22px 50px rgba(76,29,149,.20);padding:17px;z-index:40}
+  .notify-panel h3{margin:0 0 7px;font-size:18px}
+  .notify-panel p{margin:0;color:var(--muted);font-size:15px;line-height:1.55}
+  .user-chip{border:0;background:transparent;font:inherit;color:var(--ink);
+    cursor:pointer;padding:4px 2px;border-radius:999px}
+  .user-chip .avatar{width:42px;height:42px;box-shadow:0 5px 16px rgba(109,40,217,.25)}
+  .user-chip .profile-chevron{color:var(--muted);font-size:18px;line-height:1}
+  body.dash-mode .nav-links{display:none}
+  body.dash-mode main{max-width:1240px;padding-top:22px}
+  .dash{grid-template-columns:250px minmax(0,1fr);gap:0;background:var(--card);
+    border:1px solid #e7defa;border-radius:26px;overflow:hidden;
+    box-shadow:0 18px 48px rgba(76,29,149,.10);align-items:stretch}
+  .sidebar{position:static;border:0;border-radius:0;box-shadow:none;
+    background:linear-gradient(180deg,#faf8ff,#f3efff);padding:24px 14px;
+    display:flex;flex-direction:column;min-height:760px}
+  :root[data-theme="dark"] .sidebar{background:linear-gradient(180deg,var(--card),var(--indigo-soft))}
+  .sidebar button{min-height:52px;border-radius:12px;padding:12px 16px;
+    margin-bottom:7px;font-size:16.5px;font-weight:650}
+  .sidebar button[aria-current="page"]{background:linear-gradient(90deg,#7c3aed,#9333ea);
+    box-shadow:0 9px 22px rgba(124,58,237,.28)}
+  .side-profile{order:99;margin:auto 4px 0;padding:16px 12px 2px;
+    border-top:1px solid var(--line);border-bottom:0}
+  .side-profile strong,.side-profile span:not(.side-plan):not(.side-usage){display:none}
+  .side-plan{margin:0 0 8px}
+  .side-usage{display:block;color:var(--muted);font-size:13.5px;line-height:1.5}
+  .dash-main{padding:30px 34px 36px;background:var(--card)}
+  .dash-head{margin:0 0 22px}
+  .dash-head h2{font-size:32px;line-height:1.18;letter-spacing:-.035em;margin-bottom:7px}
+  .dash-head p{font-size:16.5px;color:#5f5872}
+  :root[data-theme="dark"] .dash-head p{color:var(--muted)}
+  /* Generator follows the reference order; account cards stay below it. */
+  #view-generator{display:flex;flex-direction:column}
+  #view-generator .dash-head{order:1}
+  #generatorCard{order:2}
+  #playerCard{order:3}
+  #generatedVoices{order:4}
+  #voiceArtistsPanel{order:5}
+  #view-generator .plan-bar{order:6;margin-top:22px}
+  #view-generator .note{order:7}
+  #view-generator .generate-cta,#view-generator .dash-overview,
+  #view-generator .quick-actions,#view-generator .edge-note{display:none}
+  #generatorCard{border:0;box-shadow:none;border-radius:0;padding:0;
+    display:flex;flex-direction:column;background:transparent}
+  #generatorCard .legacy-lang,#generatorCard .legacy-speed{display:none!important}
+  .text-box-wrap{order:1;position:relative}
+  .text-box-wrap .lbl{position:absolute;width:1px;height:1px;overflow:hidden;
+    clip:rect(0 0 0 0);white-space:nowrap}
+  .text-box-wrap textarea{min-height:154px;border:1.5px solid #ddd4f5;
+    border-radius:16px;padding:18px 18px 44px;font-size:17.5px;line-height:1.55;
+    box-shadow:0 3px 14px rgba(76,29,149,.035)}
+  .text-box-wrap .row{position:absolute;left:16px;right:16px;bottom:8px;margin:0}
+  .text-box-wrap .clear-text{min-height:32px;font-size:14px}
+  #count{font-size:14px;color:#6b6480}
+  .text-box-wrap .instr-note{display:none}
+  .generator-selects{order:2;display:grid;grid-template-columns:1fr 1fr;gap:22px;
+    margin-top:22px}
+  .generator-field label{display:block;font-size:15.5px;font-weight:750;margin-bottom:9px}
+  .select-wrap{position:relative}
+  .select-badge{position:absolute;left:13px;top:50%;transform:translateY(-50%);
+    width:31px;height:31px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;background:var(--indigo-soft);color:var(--indigo-dark);
+    font-size:11px;font-weight:850;pointer-events:none;z-index:1}
+  .select-wrap select{width:100%;min-height:56px;appearance:none;font:inherit;
+    font-size:16.5px;font-weight:600;color:var(--ink);background:var(--card);
+    border:1.5px solid #ddd4f5;border-radius:13px;padding:12px 44px 12px 54px;
+    cursor:pointer;box-shadow:0 3px 12px rgba(76,29,149,.035)}
+  .select-wrap::after{content:"⌄";position:absolute;right:17px;top:50%;
+    transform:translateY(-58%);font-size:22px;color:var(--muted);pointer-events:none}
+  .select-wrap select:focus{outline:2px solid var(--indigo);outline-offset:1px;
+    border-color:var(--indigo)}
+  .generator-sliders{order:3;display:grid;grid-template-columns:1fr 1fr;gap:22px;
+    margin-top:22px}
+  .slider-field label{display:block;font-size:15.5px;font-weight:750;margin-bottom:13px}
+  .slider-row{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:12px}
+  .slider-value{font-size:15px;font-weight:650;text-align:right}
+  input[type="range"].voice-range{--fill:50%;width:100%;height:28px;margin:0;
+    appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer}
+  input[type="range"].voice-range::-webkit-slider-runnable-track{height:6px;border-radius:99px;
+    background:linear-gradient(90deg,#7c3aed var(--fill),#e9e2fb var(--fill))}
+  input[type="range"].voice-range::-webkit-slider-thumb{-webkit-appearance:none;
+    width:22px;height:22px;border-radius:50%;background:#7c3aed;border:3px solid #fff;
+    box-shadow:0 3px 10px rgba(124,58,237,.38);margin-top:-8px}
+  input[type="range"].voice-range::-moz-range-track{height:6px;border-radius:99px;background:#e9e2fb}
+  input[type="range"].voice-range::-moz-range-progress{height:6px;border-radius:99px;background:#7c3aed}
+  input[type="range"].voice-range::-moz-range-thumb{width:17px;height:17px;border-radius:50%;
+    background:#7c3aed;border:3px solid #fff;box-shadow:0 3px 10px rgba(124,58,237,.38)}
+  #generatorCard .instr-wrap{order:4;margin:24px 0 0;padding:17px 18px;
+    border:1.5px solid #e5dcf8;border-radius:16px;background:#fbfaff}
+  :root[data-theme="dark"] #generatorCard .instr-wrap{background:var(--indigo-soft)}
+  #generatorCard .instr-wrap .lbl{font-size:15.5px;color:var(--ink);font-weight:750}
+  #generatorCard textarea.instruction{min-height:54px;font-size:16px;border-radius:12px}
+  #generatorCard .auto-emotion{background:var(--card)}
+  #make{order:5;min-height:64px;border-radius:13px;margin-top:24px;font-size:19px;
+    background:linear-gradient(90deg,#6d28d9,#9333ea);
+    box-shadow:0 13px 28px rgba(124,58,237,.28)}
+  #status{order:6}
+  .generated-voices{margin-top:30px}
+  .generated-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+  .generated-head h3{font-size:23px;letter-spacing:-.025em;margin:0}
+  .view-all{border:0;background:none;font:inherit;font-size:15.5px;font-weight:750;
+    color:var(--indigo);cursor:pointer;padding:8px 2px}
+  .generated-list{margin-top:15px;border:1px solid #e7defa;border-radius:17px;
+    overflow:visible;background:var(--card)}
+  .generated-empty{padding:24px 18px;text-align:center;color:var(--muted);line-height:1.6}
+  .generated-item{position:relative;display:flex;align-items:center;gap:15px;
+    padding:15px 18px;border-bottom:1px solid #eee8fb}
+  .generated-item:last-child{border-bottom:0}
+  .generated-item .cplay{width:50px;height:50px;border-radius:50%;border:0;flex:none;
+    cursor:pointer;background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:#fff;
+    font-size:17px;box-shadow:0 8px 18px rgba(124,58,237,.25)}
+  .generated-item .cinfo{flex:1;min-width:0}
+  .generated-item .ctitle{font-weight:750;font-size:16.5px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .generated-item .cmeta{color:var(--muted);font-size:14px;margin-top:3px}
+  .generated-actions{display:flex;align-items:center;gap:4px;flex:none}
+  .generated-actions>button{width:44px;height:44px;border:0;border-radius:50%;
+    background:transparent;color:var(--ink);font:inherit;font-size:21px;cursor:pointer}
+  .generated-actions>button:hover{background:var(--indigo-soft);color:var(--indigo)}
+  .generated-actions .favorite-btn[aria-pressed="true"]{color:#e11d48}
+  .creation-menu{position:absolute;right:14px;top:62px;z-index:12;min-width:190px;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    box-shadow:0 18px 42px rgba(76,29,149,.20);padding:7px}
+  .creation-menu button{display:block;width:100%;text-align:left;border:0;background:none;
+    font:inherit;font-size:15px;font-weight:650;color:var(--ink);cursor:pointer;
+    border-radius:9px;padding:10px 12px}
+  .creation-menu button:hover{background:var(--indigo-soft)}
+  .creation-menu .menu-delete{color:#e11d48}
+  #voiceArtistsPanel{margin-top:30px;padding-top:24px;border-top:1px solid var(--line)}
+  #voiceArtistsPanel .lbl{color:var(--ink);font-size:19px;font-weight:800}
+  .creation .favorite-btn{color:#e11d48!important;border-color:#fecdd3!important}
+  @media (max-width:900px){
+    .dash{grid-template-columns:1fr;border-radius:22px}
+    .sidebar{min-height:0;display:grid;grid-template-columns:repeat(3,1fr);
+      padding:12px;gap:5px}
+    .sidebar button{margin:0;justify-content:center;text-align:center;
+      font-size:14.5px;padding:10px 8px;gap:7px}
+    .sidebar button svg{display:none}
+    .side-profile{grid-column:1/-1;order:99;margin-top:6px;padding-top:11px;
+      display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .side-plan{margin:0}
+    .dash-main{padding:24px 20px 30px}
+  }
+  @media (max-width:640px){
+    .topnav-in{padding:10px 13px;gap:9px}
+    .logo{font-size:20px}
+    #userName{max-width:105px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    body.dash-mode main{padding:12px 10px 30px}
+    .sidebar{grid-template-columns:1fr 1fr}
+    .sidebar button[data-dash="generator"]{grid-column:1/-1}
+    .dash-main{padding:21px 15px 26px}
+    .dash-head h2{font-size:27px}
+    .generator-selects,.generator-sliders{grid-template-columns:1fr;gap:17px}
+    .text-box-wrap textarea{min-height:142px}
+    .generated-item{gap:11px;padding:13px 12px}
+    .generated-item .cplay{width:46px;height:46px}
+    .generated-actions>button{width:39px;height:39px}
+    .voice-grid{grid-template-columns:1fr 1fr}
+  }
 </style>
 </head>
 <body>
@@ -811,9 +984,18 @@
       <button type="button" class="btn" id="navLogin">Log In</button>
       <button type="button" class="btn primary" id="navSignup">Sign Up</button>
     </div>
-    <div class="user-chip" id="userChip">
+    <button type="button" class="notify-btn" id="notifyBtn" aria-label="Notifications"
+            aria-expanded="false">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a2 2 0 0 0 3.4 0"/></svg>
+    </button>
+    <button type="button" class="user-chip" id="userChip" aria-label="Open account settings">
       <span class="avatar" id="userAvatar">A</span>
       <span id="userName"></span>
+      <span class="profile-chevron" aria-hidden="true">⌄</span>
+    </button>
+    <div class="notify-panel" id="notifyPanel" hidden>
+      <h3>Notifications</h3>
+      <p id="notifyText">Your generated voices are saved in My Creations.</p>
     </div>
   </div>
 </header>
@@ -1172,13 +1354,17 @@
           <strong id="sideName">Your Account</strong>
           <span id="sideEmail"></span>
           <span class="side-plan" id="sidePlan">Free Plan</span>
+          <span class="side-usage" id="sideUsage"></span>
         </div>
         <button type="button" data-dash="generator" aria-current="page">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
           Voice Generator</button>
         <button type="button" data-dash="creations">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-          My Voice / History</button>
+          My Creations</button>
+        <button type="button" data-dash="favorites">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6.2a5 5 0 1 1 7.5 6.4z"/></svg>
+          Favorites</button>
         <button type="button" data-dash="plans">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8l4 4 5-6 5 6 4-4v10H3z"/></svg>
           Plans &amp; Upgrade</button>
@@ -1300,7 +1486,7 @@
           </div>
           <div class="quick-actions" aria-label="Quick actions">
             <button type="button" class="primary" id="quickGenerate">Generate Voice</button>
-            <button type="button" id="quickHistory">My Voice / History</button>
+            <button type="button" id="quickHistory">My Creations</button>
             <button type="button" id="quickPlans">Plans &amp; Upgrade</button>
           </div>
           <p class="edge-note" id="edgeNote" hidden></p>
@@ -1313,20 +1499,64 @@
           </div>
 
   <section class="card" id="generatorCard" aria-label="Voice generator">
-    <label class="lbl" id="langLbl">Choose language</label>
-    <div class="seg" role="group" aria-labelledby="langLbl">
+    <label class="lbl legacy-lang" id="langLbl">Choose language</label>
+    <div class="seg legacy-lang" role="group" aria-labelledby="langLbl">
       <button type="button" id="langEn" aria-pressed="true">English</button>
       <button type="button" id="langBn" aria-pressed="false">Bangla</button>
       <button type="button" id="langHi" aria-pressed="false">Hindi</button>
     </div>
 
-    <label class="lbl" for="text" id="textLbl">Enter your text here</label>
-    <textarea id="text" lang="en">In a village there lived a clever fox. Every day he walked past the chicken farm and wondered, how will I catch a chicken today? One day he fell into a big trap. Everyone in the village laughed and said, cleverness does not always work.</textarea>
-    <div class="row">
-      <span id="count"></span>
-      <button type="button" class="clear-text" id="clearText">Clear text</button>
+    <div class="text-box-wrap">
+      <label class="lbl" for="text" id="textLbl">Enter your text here</label>
+      <textarea id="text" lang="en" placeholder="Enter your text here..."></textarea>
+      <div class="row">
+        <button type="button" class="clear-text" id="clearText">Clear text</button>
+        <span id="count">0 / 1,500</span>
+      </div>
+      <p class="instr-note">Verb endings are corrected automatically for natural pronunciation — just write in normal spelling.</p>
     </div>
-    <p class="instr-note">Verb endings are corrected automatically for natural pronunciation — just write in normal spelling.</p>
+
+    <div class="generator-selects">
+      <div class="generator-field">
+        <label for="languageSelect">Language</label>
+        <div class="select-wrap">
+          <span class="select-badge" id="languageBadge" aria-hidden="true">EN</span>
+          <select id="languageSelect">
+            <option value="en" selected>English (US)</option>
+            <option value="bn">Bangla</option>
+            <option value="hi">Hindi</option>
+          </select>
+        </div>
+      </div>
+      <div class="generator-field">
+        <label for="voiceSelect">Voice</label>
+        <div class="select-wrap">
+          <span class="select-badge" id="voiceBadge" aria-hidden="true">N</span>
+          <select id="voiceSelect" aria-label="Choose a voice artist"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="generator-sliders">
+      <div class="slider-field">
+        <label for="speedRange">Speed</label>
+        <div class="slider-row">
+          <input type="range" class="voice-range" id="speedRange"
+                 min="0.5" max="1.5" step="0.05" value="1"
+                 aria-label="Voice speed">
+          <span class="slider-value" id="speedValue">1.0x</span>
+        </div>
+      </div>
+      <div class="slider-field">
+        <label for="pitchRange">Pitch</label>
+        <div class="slider-row">
+          <input type="range" class="voice-range" id="pitchRange"
+                 min="-50" max="50" step="5" value="0"
+                 aria-label="Voice pitch">
+          <span class="slider-value" id="pitchValue">0%</span>
+        </div>
+      </div>
+    </div>
 
 
     <div class="instr-wrap">
@@ -1341,7 +1571,7 @@
       <p class="applied" id="appliedStyle" role="status" aria-live="polite"></p>
     </div>
 
-    <div class="speed">
+    <div class="speed legacy-speed">
       <span id="speedLbl">Speed:</span>
       <div class="opts" role="group" aria-labelledby="speedLbl">
         <button type="button" data-speed="slow" aria-pressed="false">Slow</button>
@@ -1350,14 +1580,9 @@
       </div>
     </div>
 
-    <button type="button" class="make" id="make">Generate Voice</button>
+    <button type="button" class="make" id="make"><span aria-hidden="true">≋&nbsp;</span><span id="makeLabel">Generate Voice</span></button>
     <p class="status" id="status" role="status" aria-live="polite"></p>
 
-    <div class="voice-artists">
-      <label class="lbl" id="voiceLbl">Voice Artists — tap one to hear its preview</label>
-      <div class="voice-grid" id="voiceGrid" role="group" aria-labelledby="voiceLbl"></div>
-      <p class="voice-note" id="voiceNote"></p>
-    </div>
   </section>
 
   <section class="card player" id="playerCard" aria-label="Generated voice">
@@ -1374,12 +1599,28 @@
     <div class="parts" id="parts"></div>
   </section>
 
+  <section class="generated-voices" id="generatedVoices" aria-label="Generated voices">
+    <div class="generated-head">
+      <h3>Generated Voices</h3>
+      <button type="button" class="view-all" id="generatedViewAll">View All</button>
+    </div>
+    <div class="generated-list" id="generatedVoiceList">
+      <div class="generated-empty">No voices generated yet.<br>Your newest voices will appear here.</div>
+    </div>
+  </section>
+
+  <section class="voice-artists" id="voiceArtistsPanel" aria-label="Voice artists">
+    <label class="lbl" id="voiceLbl">Voice Artists — tap one to hear its preview</label>
+    <div class="voice-grid" id="voiceGrid" role="group" aria-labelledby="voiceLbl"></div>
+    <p class="voice-note" id="voiceNote"></p>
+  </section>
+
   <p class="note">Free covers 1,500 characters, the $10 plan covers 50,000 characters, and the $20 Unlimited plan has no limit. Listen first — save the MP3 if you like it, or delete and generate again.</p>
         </div>
 
         <div id="view-creations" hidden>
           <div class="dash-head">
-            <h2>My Voice / History</h2>
+            <h2>My Creations</h2>
             <p>Every voice you generate is saved here automatically. Listen, download or delete any of them, any time.</p>
           </div>
           <div class="history-bar">
@@ -1391,6 +1632,17 @@
             <p class="empty">No voices saved yet.<br>Create your first one in the Voice Generator — it will be saved here.</p>
           </div>
           <p class="note">Saved voices stay in this browser on this device, under your login email. Clearing browser data will remove them, so download the important ones.</p>
+        </div>
+
+        <div id="view-favorites" hidden>
+          <div class="dash-head">
+            <h2>Favorites</h2>
+            <p>Voices you marked with a heart, saved in this browser.</p>
+          </div>
+          <p class="history-status" id="favoriteStatus" role="status" aria-live="polite"></p>
+          <div id="favoriteList">
+            <p class="empty">No favorite voices yet.<br>Tap the heart on a generated voice to keep it here.</p>
+          </div>
         </div>
 
         <div id="view-owner" hidden>
@@ -1725,6 +1977,7 @@
   var IS_EDGE = /Edg\/|EdgA\/|EdgiOS\//.test(navigator.userAgent || "");
 
   var lang = "en", gender = "female", speed = "normal", voiceIndex = 0;
+  var speedFactor = 1, pitchPercent = 0;  // dashboard sliders (real TTS values)
   var effectiveVoiceId = null;  // voice that actually answered (fallback aware)
   var FORMAT_HI = "audio-24khz-96kbitrate-mono-mp3";
   var FORMAT_LO = "audio-24khz-48kbitrate-mono-mp3";
@@ -1765,7 +2018,9 @@
       guestAutoEmotionEl=$("guestAutoEmotion"),
       partsEl=$("parts"), countEl=$("count"), voiceNote=$("voiceNote"),
       instructionEl=$("instruction"), chipsEl=$("chips"), appliedEl=$("appliedStyle"),
-      voiceGrid=$("voiceGrid");
+      voiceGrid=$("voiceGrid"), languageSelect=$("languageSelect"),
+      voiceSelect=$("voiceSelect"), speedRange=$("speedRange"),
+      pitchRange=$("pitchRange");
 
   for (var i=0;i<36;i++){ var b=document.createElement("i"); wave.appendChild(b); }
 
@@ -1810,6 +2065,15 @@
     if ($("dashUsageFill")) $("dashUsageFill").style.width =
       currentPlan === "unlimited" ? "100%" :
       Math.min(100, Math.max(0, used / limit * 100)) + "%";
+    if ($("sideUsage")) $("sideUsage").textContent =
+      $("dashUsageValue") ? $("dashUsageValue").textContent + " characters" : "";
+    if ($("notifyText")) $("notifyText").textContent =
+      planDisplayName() + " is active. " +
+      (currentPlan === "unlimited"
+        ? "Generate as much as you like; saved voices are in My Creations."
+        : Math.max(0, limit - used).toLocaleString("en-US") +
+          " characters left. Saved voices are in My Creations.");
+    if (typeof updateCount === "function") updateCount();
   }
   function openPayCard(){
     if (currentUser) showDash("plans");
@@ -2084,6 +2348,8 @@
   var genCount = 0;
   var OWNER_PIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
   function showOnly(id){
+    document.body.classList.toggle("dash-mode", id === "dashView");
+    if (id !== "dashView" && $("notifyPanel")) $("notifyPanel").hidden = true;
     if (id !== "homeView") stopGuest();
     ["homeView","authView","paymentView","dashView"].forEach(function(v){
       $(v).hidden = v !== id;
@@ -2106,7 +2372,7 @@
     if (!currentUser){ pendingView = view || "generator"; showAuth("login"); return; }
     if (view === "owner" && !currentUser.isOwner) view = "generator";
     showOnly("dashView");
-    ["generator","creations","plans","owner","settings"].forEach(function(v){
+    ["generator","creations","favorites","plans","owner","settings"].forEach(function(v){
       $("view-" + v).hidden = v !== view;
     });
     document.querySelectorAll("[data-dash]").forEach(function(btn){
@@ -2114,6 +2380,8 @@
       else btn.removeAttribute("aria-current");
     });
     if (view === "creations") renderHistory();
+    if (view === "favorites") renderFavorites();
+    if (view === "generator") renderGeneratedVoices();
   }
   function setAuthStatus(msg, kind){
     var el = $("authStatus");
@@ -2216,6 +2484,23 @@
   $("generateVoiceCta").addEventListener("click", openGenerator);
   $("ownerGenerateVoice").addEventListener("click", openGenerator);
   $("quickHistory").addEventListener("click", function(){ showDash("creations"); });
+  $("generatedViewAll").addEventListener("click", function(){ showDash("creations"); });
+  $("userChip").addEventListener("click", function(){
+    if (currentUser) showDash("settings");
+  });
+  $("notifyBtn").addEventListener("click", function(){
+    var panel = $("notifyPanel");
+    panel.hidden = !panel.hidden;
+    $("notifyBtn").setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+  });
+  document.addEventListener("click", function(ev){
+    var panel = $("notifyPanel");
+    if (panel && !panel.hidden && !panel.contains(ev.target) &&
+        !$("notifyBtn").contains(ev.target)){
+      panel.hidden = true;
+      $("notifyBtn").setAttribute("aria-expanded", "false");
+    }
+  });
   $("quickPlans").addEventListener("click", function(){ showDash("plans"); });
   function finishAuthResponse(d){
     try {
@@ -2299,6 +2584,8 @@
     currentPlan = "free"; freeUsed = 0; updatePlan();
     stopAudio(); stopPreview(); stopHistoryAudio();
     $("userChip").classList.remove("show");
+    $("notifyBtn").classList.remove("show");
+    $("notifyPanel").hidden = true;
     $("userAvatar").textContent = "A";
     $("authButtons").hidden = false;
     $("ownerNav").hidden = true;
@@ -2659,6 +2946,7 @@
       $("userAvatar").textContent = (name.charAt(0) || "A").toUpperCase();
     }
     $("userChip").classList.add("show");
+    $("notifyBtn").classList.add("show");
     $("authButtons").hidden = true;
     $("setName").value = name;
     $("setEmail").value = email;
@@ -2945,7 +3233,7 @@
     historyAudio.removeAttribute("src");
     if (historyObjectUrl){ URL.revokeObjectURL(historyObjectUrl); historyObjectUrl = null; }
     historyPlayingId = null;
-    document.querySelectorAll(".creation .cplay").forEach(function(btn){
+    document.querySelectorAll(".cplay").forEach(function(btn){
       btn.textContent = "▶";
       btn.setAttribute("aria-label", "Play this voice");
     });
@@ -3025,6 +3313,237 @@
     });
   }
 
+  function formatClock(sec){
+    if (!isFinite(sec) || sec <= 0) return "";
+    sec = Math.round(sec);
+    return String(Math.floor(sec / 60)).padStart(2, "0") + ":" +
+      String(sec % 60).padStart(2, "0");
+  }
+  function historyTitle(rec){
+    var clean = String(rec.text || "").replace(/\s+/g, " ").trim();
+    var first = clean.split(/[.!?।]/)[0].trim();
+    var title = first.length >= 12 ? first : clean;
+    return title.length > 58 ? title.slice(0, 57).trim() + "…" : title;
+  }
+  function refreshHistoryViews(){
+    renderHistory();
+    renderGeneratedVoices();
+    renderFavorites();
+  }
+  function toggleFavorite(rec){
+    rec.favorite = !rec.favorite;
+    return historyPut(rec).then(function(){
+      document.querySelectorAll("[data-fav-id]").forEach(function(btn){
+        if (btn.getAttribute("data-fav-id") !== rec.id) return;
+        btn.setAttribute("aria-pressed", rec.favorite ? "true" : "false");
+        btn.textContent = btn.classList.contains("favorite-text")
+          ? (rec.favorite ? "♥ Favorite" : "♡ Favorite")
+          : (rec.favorite ? "♥" : "♡");
+        btn.setAttribute("aria-label",
+          rec.favorite ? "Remove from Favorites" : "Add to Favorites");
+      });
+      document.querySelectorAll("[data-fav-menu-id]").forEach(function(btn){
+        if (btn.getAttribute("data-fav-menu-id") === rec.id)
+          btn.textContent = rec.favorite
+            ? "Remove from Favorites" : "Add to Favorites";
+      });
+      if (!$("view-favorites").hidden) renderFavorites();
+      historyStatus(rec.favorite
+        ? "Added to Favorites ♥" : "Removed from Favorites.");
+    }).catch(function(){
+      rec.favorite = !rec.favorite;
+      historyStatus("Could not update Favorites. Please try again.", true);
+    });
+  }
+  function deleteHistoryRecord(rec){
+    if (!window.confirm("Delete this saved voice? This cannot be undone."))
+      return;
+    if (historyPlayingId === rec.id) stopHistoryAudio();
+    historyDelete(rec.id).then(function(){
+      historyStatus("Deleted ✅");
+      refreshHistoryViews();
+    }).catch(function(){
+      historyStatus("Could not delete this voice. Please try again.", true);
+    });
+  }
+  function buildHistoryItem(rec, compact){
+    var item = document.createElement("div");
+    item.className = compact ? "generated-item" : "creation";
+    item.setAttribute("data-history-id", rec.id);
+
+    var play = document.createElement("button");
+    play.type = "button"; play.className = "cplay"; play.textContent = "▶";
+    play.setAttribute("data-play-id", rec.id);
+    play.setAttribute("aria-label", "Play this voice");
+    play.addEventListener("click", function(){
+      if (historyPlayingId === rec.id && !historyAudio.paused){
+        stopHistoryAudio();
+        return;
+      }
+      stopAudio(); stopPreview();
+      stopHistoryAudio();
+      historyObjectUrl = URL.createObjectURL(rec.blob);
+      historyAudio.src = historyObjectUrl;
+      historyPlayingId = rec.id;
+      document.querySelectorAll("[data-play-id]").forEach(function(btn){
+        if (btn.getAttribute("data-play-id") === rec.id){
+          btn.textContent = "⏸";
+          btn.setAttribute("aria-label", "Pause this voice");
+        }
+      });
+      historyAudio.play().catch(function(){
+        stopHistoryAudio();
+        historyStatus("Could not play this voice. Try downloading it instead.", true);
+      });
+    });
+
+    var info = document.createElement("div");
+    info.className = "cinfo";
+    var title = document.createElement("div");
+    title.className = "ctitle";
+    title.textContent = compact ? historyTitle(rec) : rec.text.slice(0, 80);
+    title.title = rec.text;
+    var meta = document.createElement("div");
+    meta.className = "cmeta";
+    var paintMeta = function(){
+      if (compact){
+        var clock = formatClock(rec.durationSec);
+        meta.textContent = (clock ? clock + "  •  " : "") +
+          rec.langName + "  •  " + rec.voiceName;
+        return;
+      }
+      var when = new Date(rec.createdAt);
+      meta.textContent = rec.langName + " • " + rec.voiceName + " • " +
+        rec.chars + " characters • " +
+        when.toLocaleDateString([], {day:"numeric", month:"short", year:"numeric"}) +
+        ", " + when.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+      var durationBadge = document.createElement("span");
+      durationBadge.className = "cduration";
+      var durationText = formatDuration(rec.durationSec);
+      durationBadge.textContent = durationText ? "⏱ " + durationText : "";
+      durationBadge.hidden = !durationText;
+      meta.appendChild(durationBadge);
+    };
+    paintMeta();
+    if (!rec.durationSec && rec.blob){
+      measureAudioDuration(rec.blob).then(function(sec){
+        if (!sec) return;
+        rec.durationSec = sec;
+        paintMeta();
+        historyPut(rec).catch(function(){});
+      });
+    }
+    info.appendChild(title); info.appendChild(meta);
+    item.appendChild(play); item.appendChild(info);
+
+    if (!compact){
+      var actions = document.createElement("div");
+      actions.className = "cactions";
+      var fav = document.createElement("button");
+      fav.type = "button"; fav.className = "favorite-btn favorite-text";
+      fav.setAttribute("data-fav-id", rec.id);
+      fav.setAttribute("aria-pressed", rec.favorite ? "true" : "false");
+      fav.textContent = rec.favorite ? "♥ Favorite" : "♡ Favorite";
+      fav.addEventListener("click", function(){ toggleFavorite(rec); });
+      var dl = document.createElement("button");
+      dl.type = "button"; dl.textContent = "⬇ Download";
+      dl.addEventListener("click", function(){
+        downloadBlob(rec.blob, rec.filename || "my-voice.mp3");
+        historyStatus("Downloading ✅ Find the MP3 in your Downloads folder.");
+      });
+      var del = document.createElement("button");
+      del.type = "button"; del.className = "cdel"; del.textContent = "Delete";
+      del.addEventListener("click", function(){ deleteHistoryRecord(rec); });
+      actions.appendChild(fav); actions.appendChild(dl); actions.appendChild(del);
+      item.appendChild(actions);
+      return item;
+    }
+
+    var compactActions = document.createElement("div");
+    compactActions.className = "generated-actions";
+    var favBtn = document.createElement("button");
+    favBtn.type = "button"; favBtn.className = "favorite-btn";
+    favBtn.setAttribute("data-fav-id", rec.id);
+    favBtn.setAttribute("aria-pressed", rec.favorite ? "true" : "false");
+    favBtn.setAttribute("aria-label",
+      rec.favorite ? "Remove from Favorites" : "Add to Favorites");
+    favBtn.textContent = rec.favorite ? "♥" : "♡";
+    favBtn.addEventListener("click", function(){ toggleFavorite(rec); });
+
+    var downloadBtn = document.createElement("button");
+    downloadBtn.type = "button";
+    downloadBtn.setAttribute("aria-label", "Download this voice");
+    downloadBtn.textContent = "⬇";
+    downloadBtn.addEventListener("click", function(){
+      downloadBlob(rec.blob, rec.filename || "my-voice.mp3");
+      historyStatus("Downloading ✅ Find the MP3 in your Downloads folder.");
+    });
+
+    var menuBtn = document.createElement("button");
+    menuBtn.type = "button"; menuBtn.className = "creation-menu-btn";
+    menuBtn.setAttribute("aria-label", "More actions for this voice");
+    menuBtn.setAttribute("aria-expanded", "false");
+    menuBtn.textContent = "⋮";
+
+    var menu = document.createElement("div");
+    menu.className = "creation-menu";
+    menu.hidden = true;
+    var menuFav = document.createElement("button");
+    menuFav.type = "button";
+    menuFav.setAttribute("data-fav-menu-id", rec.id);
+    menuFav.textContent = rec.favorite
+      ? "Remove from Favorites" : "Add to Favorites";
+    menuFav.addEventListener("click", function(){
+      menu.hidden = true;
+      menuBtn.setAttribute("aria-expanded", "false");
+      toggleFavorite(rec);
+    });
+    var menuDownload = document.createElement("button");
+    menuDownload.type = "button"; menuDownload.textContent = "Download MP3";
+    menuDownload.addEventListener("click", function(){
+      menu.hidden = true;
+      downloadBlob(rec.blob, rec.filename || "my-voice.mp3");
+    });
+    var menuDelete = document.createElement("button");
+    menuDelete.type = "button"; menuDelete.className = "menu-delete";
+    menuDelete.textContent = "Delete";
+    menuDelete.addEventListener("click", function(){
+      menu.hidden = true;
+      deleteHistoryRecord(rec);
+    });
+    menu.appendChild(menuFav);
+    menu.appendChild(menuDownload);
+    menu.appendChild(menuDelete);
+    menuBtn.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      var opening = menu.hidden;
+      document.querySelectorAll(".creation-menu").forEach(function(other){
+        other.hidden = true;
+      });
+      document.querySelectorAll(".creation-menu-btn").forEach(function(btn){
+        btn.setAttribute("aria-expanded", "false");
+      });
+      menu.hidden = !opening;
+      menuBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+    });
+
+    compactActions.appendChild(favBtn);
+    compactActions.appendChild(downloadBtn);
+    compactActions.appendChild(menuBtn);
+    item.appendChild(compactActions);
+    item.appendChild(menu);
+    return item;
+  }
+  document.addEventListener("click", function(ev){
+    if (ev.target.closest && ev.target.closest(".creation-menu")) return;
+    document.querySelectorAll(".creation-menu").forEach(function(menu){
+      menu.hidden = true;
+    });
+    document.querySelectorAll(".creation-menu-btn").forEach(function(btn){
+      btn.setAttribute("aria-expanded", "false");
+    });
+  });
+
   function renderHistory(){
     var list = $("creationList");
     if (!list) return Promise.resolve();
@@ -3044,92 +3563,57 @@
         return;
       }
       rows.forEach(function(rec){
-        var item = document.createElement("div");
-        item.className = "creation";
-
-        var play = document.createElement("button");
-        play.type = "button"; play.className = "cplay"; play.textContent = "▶";
-        play.setAttribute("aria-label", "Play this voice");
-        play.addEventListener("click", function(){
-          if (historyPlayingId === rec.id && !historyAudio.paused){
-            stopHistoryAudio();
-            return;
-          }
-          stopAudio(); stopPreview();
-          stopHistoryAudio();
-          historyObjectUrl = URL.createObjectURL(rec.blob);
-          historyAudio.src = historyObjectUrl;
-          historyPlayingId = rec.id;
-          play.textContent = "⏸";
-          play.setAttribute("aria-label", "Pause this voice");
-          historyAudio.play().catch(function(){
-            stopHistoryAudio();
-            historyStatus("Could not play this voice. Try downloading it instead.", true);
-          });
-        });
-
-        var info = document.createElement("div");
-        info.className = "cinfo";
-        var title = document.createElement("div");
-        title.className = "ctitle";
-        title.textContent = rec.text.slice(0, 80);
-        title.title = rec.text;
-        var meta = document.createElement("div");
-        meta.className = "cmeta";
-        var when = new Date(rec.createdAt);
-        meta.textContent = rec.langName + " • " + rec.voiceName + " • " +
-          rec.chars + " characters • " +
-          when.toLocaleDateString([], {day:"numeric", month:"short", year:"numeric"}) +
-          ", " + when.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
-        var durationBadge = document.createElement("span");
-        durationBadge.className = "cduration";
-        var showDuration = function(sec){
-          var text = formatDuration(sec);
-          durationBadge.textContent = text ? "⏱ " + text : "";
-          durationBadge.hidden = !text;
-        };
-        showDuration(rec.durationSec);
-        meta.appendChild(durationBadge);
-        if (!rec.durationSec && rec.blob){
-          measureAudioDuration(rec.blob).then(function(sec){
-            if (!sec) return;
-            rec.durationSec = sec;
-            showDuration(sec);
-            historyPut(rec).catch(function(){});
-          });
-        }
-        info.appendChild(title); info.appendChild(meta);
-
-        var actions = document.createElement("div");
-        actions.className = "cactions";
-        var dl = document.createElement("button");
-        dl.type = "button"; dl.textContent = "⬇ Download";
-        dl.addEventListener("click", function(){
-          downloadBlob(rec.blob, rec.filename || "my-voice.mp3");
-          historyStatus("Downloading ✅ Find the MP3 in your Downloads folder.");
-        });
-        var del = document.createElement("button");
-        del.type = "button"; del.className = "cdel"; del.textContent = "Delete";
-        del.addEventListener("click", function(){
-          if (!window.confirm("Delete this saved voice? This cannot be undone.")) return;
-          if (historyPlayingId === rec.id) stopHistoryAudio();
-          historyDelete(rec.id).then(function(){
-            historyStatus("Deleted ✅");
-            return renderHistory();
-          }).catch(function(){
-            historyStatus("Could not delete this voice. Please try again.", true);
-          });
-        });
-        actions.appendChild(dl); actions.appendChild(del);
-
-        item.appendChild(play); item.appendChild(info); item.appendChild(actions);
-        list.appendChild(item);
+        list.appendChild(buildHistoryItem(rec, false));
       });
     }).catch(function(){
       historyStatus("Saved voices could not be loaded in this browser. " +
         "Download each voice with Save MP3 after generating it.", true);
     });
   }
+
+  function renderGeneratedVoices(){
+    var list = $("generatedVoiceList");
+    if (!list) return Promise.resolve();
+    if (!historyOwner()){
+      list.innerHTML = '<div class="generated-empty">Log in to see your generated voices here.</div>';
+      return Promise.resolve();
+    }
+    return historyAll().then(function(rows){
+      list.innerHTML = "";
+      if (!rows.length){
+        list.innerHTML = '<div class="generated-empty">No voices generated yet.<br>' +
+          'Your newest voices will appear here.</div>';
+        return;
+      }
+      rows.slice(0, 3).forEach(function(rec){
+        list.appendChild(buildHistoryItem(rec, true));
+      });
+    }).catch(function(){
+      list.innerHTML = '<div class="generated-empty">Saved voices could not be loaded in this browser.</div>';
+    });
+  }
+
+  function renderFavorites(){
+    var list = $("favoriteList");
+    if (!list) return Promise.resolve();
+    return historyAll().then(function(rows){
+      var favorites = rows.filter(function(rec){ return !!rec.favorite; });
+      list.innerHTML = "";
+      if (!favorites.length){
+        list.innerHTML = '<p class="empty">No favorite voices yet.<br>' +
+          'Tap the heart on a generated voice to keep it here.</p>';
+        return;
+      }
+      favorites.forEach(function(rec){
+        list.appendChild(buildHistoryItem(rec, false));
+      });
+    }).catch(function(){
+      var status = $("favoriteStatus");
+      if (status) status.textContent =
+        "Favorite voices could not be loaded in this browser.";
+    });
+  }
+
   $("historyClearAll").addEventListener("click", function(){
     if (!window.confirm("Delete ALL your saved voices? This cannot be undone.")) return;
     stopHistoryAudio();
@@ -3141,7 +3625,7 @@
       return seq;
     }).then(function(){
       historyStatus("All saved voices deleted ✅");
-      return renderHistory();
+      refreshHistoryViews();
     }).catch(function(){
       historyStatus("Could not delete all voices. Please try again.", true);
     });
@@ -3185,6 +3669,9 @@
       voiceName: voice.name,
       gender: gender,
       chars: raw.length,
+      favorite: false,
+      speedFactor: speedFactor,
+      pitchPercent: pitchPercent,
       createdAt: Date.now(),
       filename: LANG_NAMES[lang].toLowerCase() + "-" + gender + "-voice-" +
         new Date().toISOString().slice(0, 10) + "-" +
@@ -3226,8 +3713,10 @@
           return seq;
         });
       }).then(function(){
-        historyStatus("Voice saved to My Voice / History ✅");
+        historyStatus("Voice saved to My Creations ✅");
+        renderGeneratedVoices();
         if (!$("view-creations").hidden) renderHistory();
+        if (!$("view-favorites").hidden) renderFavorites();
       }).catch(function(){
         historyStatus("This voice could not be saved to History " +
           "(browser storage may be full). Use Save MP3 to download it.", true);
@@ -3567,7 +4056,11 @@
     statusEl.className = "status" + (kind ? " " + kind : "");
   }
   function updateCount(){
-    countEl.textContent = textEl.value.trim().length + " characters";
+    var chars = textEl.value.trim().length;
+    countEl.textContent = currentPlan === "unlimited"
+      ? chars.toLocaleString("en-US") + " / Unlimited"
+      : chars.toLocaleString("en-US") + " / " +
+        planLimit().toLocaleString("en-US");
   }
   textEl.addEventListener("input", function(){
     updateCount();
@@ -3668,11 +4161,10 @@
   }
   function localProsody(voice, browserVoice, styleSnap, lg){
     styleSnap = dampStyleForLang(styleSnap, lg || lang);
-    var base = (lg || lang) === "bn"
-      ? (speed === "slow" ? 0.9 : speed === "fast" ? 1.06 : 0.99)
-      : (speed === "slow" ? 0.85 : speed === "fast" ? 1.12 : 0.97);
+    var base = ((lg || lang) === "bn" ? 0.99 : 0.97) * speedFactor;
     var rate = base * (1 + (styleSnap ? styleSnap.rate : 0) / 100);
-    var pitch = 1 + (styleSnap ? styleSnap.pitch : 0) / 100;
+    var pitch = (1 + pitchPercent / 100) *
+      (1 + (styleSnap ? styleSnap.pitch : 0) / 100);
     var heard = browserVoice ? genderOfVoiceName(browserVoice.name + " " + (browserVoice.voiceURI || "")) : null;
     var deepen = voice.gender === "male" && heard !== "male";
     // The second male tone (Arjun) is already deepened below, so its
@@ -3799,7 +4291,25 @@
       });
     });
   }
+  function syncVoiceSelect(){
+    if (!voiceSelect) return;
+    voiceSelect.innerHTML = "";
+    VOICES[lang].forEach(function(voice, index){
+      var option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = voice.name + " (" +
+        (voice.gender === "female" ? "Female" : "Male") + ")";
+      voiceSelect.appendChild(option);
+    });
+    voiceSelect.value = String(voiceIndex);
+    if ($("voiceBadge"))
+      $("voiceBadge").textContent = currentVoice().name.charAt(0).toUpperCase();
+    if (languageSelect) languageSelect.value = lang;
+    if ($("languageBadge"))
+      $("languageBadge").textContent = lang.toUpperCase();
+  }
   function renderVoices(){
+    syncVoiceSelect();
     voiceGrid.innerHTML = "";
     VOICES[lang].forEach(function(voice, index){
       var card = document.createElement("div");
@@ -3842,7 +4352,8 @@
   showEdgeNote();
 
   function currentGenSnapshot(){
-    return [lang, voiceIndex, speed, autoEmotion ? "auto1" : "auto0",
+    return [lang, voiceIndex, speedFactor, pitchPercent,
+            autoEmotion ? "auto1" : "auto0",
             instructionEl.value.trim(), textEl.value.trim()].join("\u0001");
   }
   function voiceIsStale(){
@@ -3862,13 +4373,17 @@
   function settingsChanged(what){
     updateVoiceNote();
     if (!parts.length) return;
-    if (what === "speed" && engine === "google"){ applyRate(); return; }
-    if (what === "speed" && engine === "local") return;
+    if ((what === "speed" || what === "pitch") && engine === "google"){
+      applyRate(); refreshStaleUi(); return;
+    }
+    if ((what === "speed" || what === "pitch") && engine === "local"){
+      refreshStaleUi(); return;
+    }
     refreshStaleUi();
   }
   function setLang(l){
     var curText = textEl.value.trim();
-    if (curText === SAMPLES[lang].trim() || curText === "") textEl.value = SAMPLES[l];
+    if (curText === SAMPLES[lang].trim()) textEl.value = SAMPLES[l];
     lang = l;
     voiceIndex = 0;
     gender = currentVoice().gender;
@@ -3884,15 +4399,55 @@
   $("langEn").addEventListener("click", function(){ setLang("en"); });
   $("langBn").addEventListener("click", function(){ setLang("bn"); });
   $("langHi").addEventListener("click", function(){ setLang("hi"); });
+  languageSelect.addEventListener("change", function(){
+    setLang(languageSelect.value);
+  });
+  voiceSelect.addEventListener("change", function(){
+    previewVoice(parseInt(voiceSelect.value, 10) || 0);
+  });
 
   var speedBtns = document.querySelectorAll(".speed button");
+  function paintRange(input){
+    var min = parseFloat(input.min), max = parseFloat(input.max);
+    var pct = (parseFloat(input.value) - min) / (max - min) * 100;
+    input.style.setProperty("--fill", pct + "%");
+  }
+  function syncSpeedUi(){
+    speed = speedFactor <= 0.9 ? "slow" : speedFactor >= 1.1 ? "fast" : "normal";
+    speedRange.value = String(speedFactor);
+    $("speedValue").textContent = speedFactor.toFixed(2).replace(/0$/, "") + "x";
+    paintRange(speedRange);
+    speedBtns.forEach(function(x){
+      x.setAttribute("aria-pressed",
+        x.getAttribute("data-speed") === speed ? "true" : "false");
+    });
+  }
+  function syncPitchUi(){
+    pitchRange.value = String(pitchPercent);
+    $("pitchValue").textContent =
+      (pitchPercent > 0 ? "+" : "") + pitchPercent + "%";
+    paintRange(pitchRange);
+  }
   speedBtns.forEach(function(btn){
     btn.addEventListener("click", function(){
-      speed = btn.getAttribute("data-speed");
-      speedBtns.forEach(function(x){ x.setAttribute("aria-pressed", x===btn ? "true" : "false"); });
+      var value = btn.getAttribute("data-speed");
+      speedFactor = value === "slow" ? 0.85 : value === "fast" ? 1.2 : 1;
+      syncSpeedUi();
       settingsChanged("speed");
     });
   });
+  speedRange.addEventListener("input", function(){
+    speedFactor = parseFloat(speedRange.value) || 1;
+    syncSpeedUi();
+    settingsChanged("speed");
+  });
+  pitchRange.addEventListener("input", function(){
+    pitchPercent = parseInt(pitchRange.value, 10) || 0;
+    syncPitchUi();
+    settingsChanged("pitch");
+  });
+  syncSpeedUi();
+  syncPitchUi();
 
   $("clearText").addEventListener("click", function(){
     textEl.value = ""; updateCount(); textEl.focus();
@@ -4627,7 +5182,7 @@
   function googleUrl(chunk){
     // For the male voice, speed and pitch are both set at playback
     // (rateFor); slowing the source too would deepen him twice.
-    var ttsspeed = (speed === "slow" && gender !== "male") ? 0.8 : 1;
+    var ttsspeed = (speedFactor < 0.9 && gender !== "male") ? 0.8 : 1;
     return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + lang +
            "&ttsspeed=" + ttsspeed + "&q=" + encodeURIComponent(chunk);
   }
@@ -4669,10 +5224,9 @@
       // pitch drop (0.78 — 0.88 still sounded female, the source voice is
       // high-pitched) at every speed, with speed layered on top — slow
       // must not double-deepen and fast must not turn female again.
-      var speedFactor = speed === "slow" ? 0.92 : speed === "fast" ? 1.12 : 1;
       base = { rate: 0.78 * speedFactor, preserve: false };
     } else {
-      base = { rate: speed === "fast" ? 1.18 : 1, preserve: true };
+      base = { rate: speedFactor, preserve: true };
     }
     // Instruction on the Google voice: rate shifts speed, pitch shifts the
     // playback rate without pitch correction so the voice really rises/falls.
@@ -4681,7 +5235,7 @@
     var rate = base.rate * (1 + st.rate / 100);
     // Arjun's extra depth is halved here: the male base rate above
     // already deepens him, and both together sounded muddy.
-    var totalPitch = st.pitch +
+    var totalPitch = st.pitch + pitchPercent * 0.5 +
       (currentVoice().pitchHz || 0) / (gender === "male" ? 2 : 1);
     if (totalPitch !== 0){
       var pitchFactor = Math.max(0.78, Math.min(1.3, 1 + totalPitch / 160));
@@ -4894,21 +5448,28 @@
   // ---- Generate ----
   function delay(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
   function baseRatePctFor(lg, speedValue){
-    if (lg === "bn")
-      return speedValue === "slow" ? -12 : speedValue === "fast" ? 10 : -2;
-    return speedValue === "slow" ? -20 : speedValue === "fast" ? 20 : -4;
+    var factor = typeof speedValue === "number" ? speedValue
+      : speedValue === "slow" ? 0.85 : speedValue === "fast" ? 1.2 : 1;
+    var natural = lg === "bn" ? -2 : -4;
+    return Math.max(-50, Math.min(50,
+      natural + Math.round((factor - 1) * 100)));
+  }
+  function sliderPitchHz(){
+    // +50% on the slider = +25Hz at the voice service: clearly higher,
+    // still natural. The artist's own tone is added separately.
+    return Math.round(pitchPercent * 0.5);
   }
   function neuralRate(styleSnap){
     // Base rate only: the server adds the instruction / Auto Emotion
     // delta once, so prosody is never applied twice.
-    var total = baseRatePctFor(lang, speed);
+    var total = baseRatePctFor(lang, speedFactor);
     return (total >= 0 ? "+" : "") + total + "%";
   }
   function neuralOpts(styleSnap){
     return {
-      pitchHz: currentVoice().pitchHz || 0,
-      basePitchHz: currentVoice().pitchHz || 0,
-      baseRatePct: baseRatePctFor(lang, speed),
+      pitchHz: (currentVoice().pitchHz || 0) + sliderPitchHz(),
+      basePitchHz: (currentVoice().pitchHz || 0) + sliderPitchHz(),
+      baseRatePct: baseRatePctFor(lang, speedFactor),
       volumePct: styleSnap ? styleSnap.vol : 0,
       instructionStyle: styleSnap && styleSnap.recognized ? styleSnap : null,
       autoEmotion: autoEmotion,
@@ -5015,7 +5576,7 @@
     // Not disabled: a click during generation must register so the edited
     // text can queue (see makeBusy above).
     makeBusy = true;
-    makeBtn.textContent = "Generating…";
+    $("makeLabel").textContent = "Generating…";
     var styleSnap = instructionStyle || parseInstruction("");
     appliedStyle = styleSnap;
     breaksOk = true;
@@ -5112,7 +5673,6 @@
             "ready in the standard voice. Press ▶ Play.", "err");
         }
         var charsPerSec = lang === "en" ? 14 : lang === "bn" ? 12 : 13;
-        var speedFactor = speed === "slow" ? 0.85 : speed === "fast" ? 1.15 : 1;
         updatePlayerDuration(raw.length / charsPerSec / speedFactor,
                              false, true);
         updateMeta();
@@ -5123,7 +5683,7 @@
       });
     }).then(function(){
       makeBusy = false;
-      makeBtn.textContent = "Generate Voice";
+      $("makeLabel").textContent = "Generate Voice";
       if (pendingRegen && id === genId){
         pendingRegen = false;
         makeBtn.click();  // generate the edited text now
