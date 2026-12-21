@@ -157,6 +157,19 @@
            padding:10px 12px;font-size:15.5px;line-height:1.55;margin:10px 0 0}
   .applied.show{display:block}
   .applied.warn{background:var(--red-soft)}
+  .auto-emotion{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    margin-top:14px;padding:12px 14px;border:1.5px solid var(--line);
+    border-radius:16px;background:var(--indigo-soft)}
+  .auto-emotion label{display:flex;align-items:center;gap:10px;cursor:pointer;
+    font-size:16.5px;font-weight:700;color:var(--ink)}
+  .auto-emotion input{width:24px;height:24px;accent-color:var(--indigo);cursor:pointer}
+  .auto-emotion span{color:var(--muted);font-size:14.5px;line-height:1.45}
+  .duration-badge{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;
+    padding:7px 14px;border-radius:999px;background:var(--indigo-soft);
+    color:var(--indigo-dark);font-size:16px;font-weight:800}
+  .creation .cduration{display:inline-block;margin-left:8px;padding:2px 9px;
+    border-radius:999px;background:var(--indigo-soft);color:var(--indigo-dark);
+    font-size:13px;font-weight:800;white-space:nowrap}
   .row{display:flex;align-items:center;justify-content:space-between;gap:12px;
        margin:10px 2px 0;color:var(--muted);font-size:14px;flex-wrap:wrap}
   .clear-text{background:none;border:0;color:var(--red);font:inherit;font-size:15px;
@@ -834,6 +847,10 @@
         <span id="guestCount"></span>
         <span id="guestLeft"></span>
       </div>
+      <div class="auto-emotion">
+        <label for="guestAutoEmotion"><input type="checkbox" id="guestAutoEmotion" checked> Auto Emotion</label>
+        <span>The voice follows the feeling in your story — happy, sad, angry, afraid, surprised or calm.</span>
+      </div>
       <button type="button" class="make guest-make" id="guestListen">▶ Listen Free</button>
       <p class="status" id="guestStatus" role="status" aria-live="polite"></p>
 
@@ -1281,7 +1298,11 @@
       <label class="lbl" for="instruction">Tell us how the voice should sound</label>
       <div class="chips" id="chips" role="group" aria-label="Ready-made instructions"></div>
       <textarea class="instruction" id="instruction" rows="2" placeholder="Or write in your own words — e.g. slowly, with emotion, like telling a story, pause sometimes"></textarea>
-      <p class="instr-note">Write in English, Bangla or Hindi — pitch, speed, volume and pauses will follow your instruction.</p>
+      <p class="instr-note">Write in English, Bangla or Hindi — pitch, speed, volume and pauses will follow your instruction. Your instruction always comes first.</p>
+      <div class="auto-emotion">
+        <label for="autoEmotion"><input type="checkbox" id="autoEmotion" checked> Auto Emotion</label>
+        <span>Every voice artist follows the story's emotion by itself — dialogue sounds like the character feels.</span>
+      </div>
       <p class="applied" id="appliedStyle" role="status" aria-live="polite"></p>
     </div>
 
@@ -1306,6 +1327,7 @@
 
   <section class="card player" id="playerCard" aria-label="Generated voice">
     <h2 id="playerTitle">Voice ready</h2>
+    <p class="duration-badge" id="playerDuration" hidden></p>
     <p class="meta" id="playerMeta"></p>
     <div class="wave" id="wave" aria-hidden="true"></div>
     <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
@@ -1569,7 +1591,8 @@
     if (sampleUrls[key]) return Promise.resolve(sampleUrls[key]);
     if (samplePromises[key]) return samplePromises[key];
     samplePromises[key] = fetch("/api/sample?lang=" + encodeURIComponent(lg) +
-        "&voice=" + encodeURIComponent(voice.name) + "&v=1",
+        "&voice=" + encodeURIComponent(voice.name) +
+        "&v=" + (lg === "bn" ? "2" : "1"),
         { cache: "force-cache" })
       .then(function(r){
         if (!r.ok) throw new Error("sample " + r.status);
@@ -1632,6 +1655,14 @@
   var audioFormat = FORMAT_HI;  // clearer audio; drops to FORMAT_LO if refused
   var instructionStyle = null;  // parsed from the instruction box (set below)
   var appliedStyle = null;      // snapshot used by the voice already made
+  // Auto Emotion is ON by default: every artist follows the story's
+  // feeling unless the user writes their own instruction (that wins).
+  var autoEmotion = true;
+  try {
+    var savedAutoEmotion = localStorage.getItem("aiVoiceAutoEmotion");
+    if (savedAutoEmotion !== null) autoEmotion = savedAutoEmotion !== "0";
+  } catch (e) {}
+  var generatedDurationSec = null;  // measured duration of the made voice
   var breaksOk = true;          // SSML <break> pauses accepted by the service
   var parts = [];        // {text, engine:"neural"|"google", blob, blobUrl, remoteUrl, ready}
   var engine = null;     // "neural" | "local" | "google" | "mixed"
@@ -1653,6 +1684,8 @@
       playerCard=$("playerCard"), playerTitle=$("playerTitle"),
       playBtn=$("playBtn"), saveBtn=$("saveBtn"), delBtn=$("delBtn"),
       wave=$("wave"), barFill=$("barFill"), playerMeta=$("playerMeta"),
+      playerDurationEl=$("playerDuration"), autoEmotionEl=$("autoEmotion"),
+      guestAutoEmotionEl=$("guestAutoEmotion"),
       partsEl=$("parts"), countEl=$("count"), voiceNote=$("voiceNote"),
       instructionEl=$("instruction"), chipsEl=$("chips"), appliedEl=$("appliedStyle"),
       voiceGrid=$("voiceGrid");
@@ -2842,6 +2875,79 @@
   }
   historyAudio.addEventListener("ended", stopHistoryAudio);
 
+  // ---- Voice duration: measured from the real audio, shown clearly ----
+  function measureAudioDuration(blob){
+    if (blob && blob.arrayBuffer){
+      return blob.arrayBuffer().then(function(buffer){
+        var parsed = parseMp3Duration(buffer);
+        if (parsed) return parsed;
+        return measureAudioDurationMetadata(blob);
+      }).catch(function(){ return measureAudioDurationMetadata(blob); });
+    }
+    return measureAudioDurationMetadata(blob);
+  }
+  function measureAudioDurationMetadata(blob){
+    return new Promise(function(resolve){
+      if (!blob || !blob.size){ resolve(null); return; }
+      var url = URL.createObjectURL(blob);
+      var probe = new Audio();
+      var done = false;
+      var finish = function(value){
+        if (done) return;
+        done = true;
+        try { probe.removeAttribute("src"); probe.load(); } catch (e) {}
+        URL.revokeObjectURL(url);
+        resolve(isFinite(value) && value > 0 ? value : null);
+      };
+      probe.preload = "metadata";
+      probe.addEventListener("loadedmetadata", function(){
+        if (isFinite(probe.duration) && probe.duration > 0){
+          finish(probe.duration);
+        } else {
+          // Some MP3s report Infinity until seeked near the end.
+          try { probe.currentTime = 1e7; } catch (e) { finish(null); }
+        }
+      });
+      probe.addEventListener("durationchange", function(){
+        if (isFinite(probe.duration) && probe.duration > 0)
+          finish(probe.duration);
+      });
+      probe.addEventListener("error", function(){ finish(null); });
+      setTimeout(function(){ finish(probe.duration); }, 5000);
+      probe.src = url;
+    });
+  }
+  function updatePlayerDuration(sec, partial, approx){
+    generatedDurationSec = sec;
+    if (!playerDurationEl) return;
+    var text = formatDuration(sec);
+    if (!text){ playerDurationEl.hidden = true; playerDurationEl.textContent = ""; return; }
+    playerDurationEl.hidden = false;
+    playerDurationEl.textContent = "⏱ Duration: " + (approx ? "about " : "") + text +
+      (partial ? " so far — still generating…" : "");
+  }
+  function refreshGeneratedDuration(id){
+    if (id !== undefined && id !== genId) return;
+    var measured = parts.filter(function(part){
+      return isFinite(part.durationSec) && part.durationSec > 0;
+    });
+    if (!measured.length) return;
+    var total = measured.reduce(function(sum, part){
+      return sum + part.durationSec;
+    }, 0);
+    var complete = parts.length && measured.length === parts.length &&
+      parts.every(function(part){ return part.ready; });
+    updatePlayerDuration(total, !complete, false);
+  }
+  function measurePartDuration(part, id){
+    if (!part || !part.blob) return Promise.resolve(null);
+    return measureAudioDuration(part.blob).then(function(sec){
+      if (sec) part.durationSec = sec;
+      refreshGeneratedDuration(id);
+      return sec;
+    });
+  }
+
   function renderHistory(){
     var list = $("creationList");
     if (!list) return Promise.resolve();
@@ -2898,6 +3004,23 @@
           rec.chars + " characters • " +
           when.toLocaleDateString([], {day:"numeric", month:"short", year:"numeric"}) +
           ", " + when.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+        var durationBadge = document.createElement("span");
+        durationBadge.className = "cduration";
+        var showDuration = function(sec){
+          var text = formatDuration(sec);
+          durationBadge.textContent = text ? "⏱ " + text : "";
+          durationBadge.hidden = !text;
+        };
+        showDuration(rec.durationSec);
+        meta.appendChild(durationBadge);
+        if (!rec.durationSec && rec.blob){
+          measureAudioDuration(rec.blob).then(function(sec){
+            if (!sec) return;
+            rec.durationSec = sec;
+            showDuration(sec);
+            historyPut(rec).catch(function(){});
+          });
+        }
         info.appendChild(title); info.appendChild(meta);
 
         var actions = document.createElement("div");
@@ -3009,7 +3132,13 @@
       if (!usable.length) return;
       historyBlobFromParts(usable).then(function(blob){
         record.blob = blob;
-        return historyPut(record);
+        return measureAudioDuration(blob).then(function(sec){
+          if (sec){
+            record.durationSec = sec;
+            if (myGen === genId) updatePlayerDuration(sec, false, false);
+          }
+          return historyPut(record);
+        });
       }).then(function(){
         // Keep only the newest HISTORY_MAX voices for this user.
         return historyAll().then(function(rows){
@@ -3232,8 +3361,11 @@
     var locale = voice.id.split(",")[0].trim();
     return pickLocalVoiceFrom(speechSynthesis.getVoices(), lang, voice.gender, locale);
   }
-  function localProsody(voice, browserVoice, styleSnap){
-    var base = speed === "slow" ? 0.85 : speed === "fast" ? 1.12 : 0.97;
+  function localProsody(voice, browserVoice, styleSnap, lg){
+    styleSnap = dampStyleForLang(styleSnap, lg || lang);
+    var base = (lg || lang) === "bn"
+      ? (speed === "slow" ? 0.9 : speed === "fast" ? 1.06 : 0.99)
+      : (speed === "slow" ? 0.85 : speed === "fast" ? 1.12 : 0.97);
     var rate = base * (1 + (styleSnap ? styleSnap.rate : 0) / 100);
     var pitch = 1 + (styleSnap ? styleSnap.pitch : 0) / 100;
     var heard = browserVoice ? genderOfVoiceName(browserVoice.name + " " + (browserVoice.voiceURI || "")) : null;
@@ -3330,8 +3462,12 @@
     var attempts = neuralAttempts(voice);
     var tryAt = function(i){
       if (i >= attempts.length) return Promise.reject(new Error("no voice"));
-      return synthNeural(text, attempts[i].vid, "-4%", neuralTimeout(voice, 8000),
-                         { format: attempts[i].fmt, pitchHz: voice.pitchHz || 0 })
+      return synthNeural(text, attempts[i].vid, lg === "bn" ? "-2%" : "-4%",
+                         neuralTimeout(voice, 8000),
+                         { format: attempts[i].fmt, pitchHz: voice.pitchHz || 0,
+                           basePitchHz: voice.pitchHz || 0,
+                           baseRatePct: lg === "bn" ? -2 : -4,
+                           autoEmotion: false, instructionStyle: null, lang: lg })
         .then(function(blob){
           audioFormat = attempts[i].fmt;
           return blob;
@@ -3400,7 +3536,7 @@
   showEdgeNote();
 
   function currentGenSnapshot(){
-    return [lang, voiceIndex, speed,
+    return [lang, voiceIndex, speed, autoEmotion ? "auto1" : "auto0",
             instructionEl.value.trim(), textEl.value.trim()].join("\u0001");
   }
   function voiceIsStale(){
@@ -3585,9 +3721,8 @@
         if (line && !/[.!?…:;]$/.test(line)) line += ".";
         return line;
       }).join(" ");
-      t = t.replace(/…|\.\.\.+/g, ".")
+      t = t.replace(/\.\.\.+/g, "…")
            .replace(/[—–]/g, ", ")
-           .replace(/["“”«»]/g, "")
            .replace(/[‘’]/g, "'")
            .replace(/[()\[\]{}]/g, ", ")
            .replace(/;/g, ",")
@@ -3621,10 +3756,9 @@
       return line;
     }).join(" ");
     // Symbols the voice would stumble on
-    t = t.replace(/…|\.\.\.+/g, "।")
+    t = t.replace(/\.\.\.+/g, "…")
          .replace(/[—–]/g, ", ")
-         .replace(/["“”«»]/g, "")
-         .replace(/[‘’]/g, "")
+         
          .replace(/[()\[\]{}]/g, ", ")
          .replace(/[;]/g, ",")
          .replace(/:/g, ",")
@@ -3807,6 +3941,158 @@
     });
     return bestScore > -4 ? best : null;
   }
+  // ---- Auto Emotion (fallback mirror of the server engine) ----
+  // The server does this for the natural voice; these helpers give the
+  // browser/standard fallback voices the same story feeling, segment by
+  // segment. Bangla deltas are halved and capped so Bangla stays natural.
+  var EMOTION_PROSODY_JS = {
+    happy:    { pitch: 12, rate: 8,  vol: 10,  pause: 0 },
+    sad:      { pitch: -12, rate: -8, vol: -12, pause: 1 },
+    angry:    { pitch: 7,  rate: 10, vol: 24,  pause: 0 },
+    fear:     { pitch: -10, rate: -7, vol: -8,  pause: 2 },
+    surprise: { pitch: 16, rate: 10, vol: 12,  pause: 0 },
+    calm:     { pitch: -6, rate: -7, vol: -10, pause: 1 },
+    neutral:  { pitch: 0,  rate: 0,  vol: 0,   pause: 0 }
+  };
+  var EMOTION_WORDS_JS = {
+    happy: "happy happily joy joyful cheerful laughed laughing smile smiled delighted wonderful hooray celebrate খুশি আনন্দ হাসি হেসে হাসল মজা উল্লাস উৎসব চমৎকার দারুণ खुश खुशी हँसी हँसकर मुस्कान आनंद मज़ा मजा बधाई शानदार".split(" "),
+    sad: "sad sadly sorrow cried crying tears lonely grief unhappy wept sobbed দুঃখ কান্না কাঁদল কাঁদছিল কেঁদে বিষণ্ণ একা কষ্ট আফসোস दुख दुखी रोया रोई रोते आँसू उदास अकेला अफसोस".split(" "),
+    angry: "angry angrily furious shouted shouting yelled rage scolded রাগ রেগে চিৎকার ধমক বকল ক্রোধ ক্ষেপে गुस्सा गुस्से चिल्लाया डाँटा नाराज़ नाराज".split(" "),
+    fear: "afraid scared frightened fear terrified trembling horror ghost dark darkness danger trap trapped ভয় ভয়ে ভীত আতঙ্ক কাঁপছিল ভূত অন্ধকার বিপদ ফাঁদ ফাঁদে डर डरा डरी भूत अंधेरा खतरा जाल काँप".split(" "),
+    surprise: "suddenly surprised surprise amazed astonished wow হঠাৎ অবাক বিস্ময় চমকে ওমা আরে একি अचानक हैरान आश्चर्य अरे वाह".split(" "),
+    calm: "calm calmly quietly gently peaceful peace slowly softly শান্ত ধীরে আস্তে নরম মৃদু চুপচাপ शांत धीरे आराम चुपचाप".split(" ")
+  };
+  function emotionScoresJs(text){
+    var t = " " + String(text || "").toLowerCase().replace(/\s+/g, " ") + " ";
+    var scores = {};
+    Object.keys(EMOTION_WORDS_JS).forEach(function(emotion){
+      var score = 0;
+      EMOTION_WORDS_JS[emotion].forEach(function(word){
+        var idx = 0;
+        while ((idx = t.indexOf(word, idx)) >= 0){
+          var before = t.slice(Math.max(0, idx - 18), idx);
+          var after = t.slice(idx + word.length, idx + word.length + 18);
+          var negated = /(not|never|না|নয়|नहीं|मत)\s*$/.test(before) ||
+            /^\s*(না|নয়|নেই|not|नहीं|मत)(\s|[।,.!?]|$)/.test(after);
+          if (!negated) score += word.length > 3 ? 2 : 1;
+          idx += word.length;
+        }
+      });
+      if (score) scores[emotion] = score;
+    });
+    if (String(text).indexOf("!") >= 0){
+      scores.surprise = (scores.surprise || 0) + 2;
+      scores.happy = (scores.happy || 0) + 1;
+    }
+    if (String(text).indexOf("?") >= 0)
+      scores.surprise = (scores.surprise || 0) + 2;
+    if (/…|\.\.\./.test(String(text))){
+      scores.calm = (scores.calm || 0) + 1;
+      scores.sad = (scores.sad || 0) + 1;
+    }
+    return scores;
+  }
+  function detectEmotionJs(text, context){
+    var scores = emotionScoresJs(text);
+    if (context){
+      var extra = emotionScoresJs(context);
+      Object.keys(extra).forEach(function(e){
+        scores[e] = (scores[e] || 0) + extra[e] * 0.75;
+      });
+    }
+    var order = ["angry", "fear", "sad", "happy", "surprise", "calm"];
+    var best = "neutral", bestScore = 0;
+    order.forEach(function(e){
+      if ((scores[e] || 0) > bestScore){ best = e; bestScore = scores[e]; }
+    });
+    return best;
+  }
+  function dampStyleForLang(style, lg){
+    if (!style) return style;
+    function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+    if (lg !== "bn"){
+      return { pitch: clamp(style.pitch || 0, -40, 45),
+               rate: clamp(style.rate || 0, -40, 40),
+               vol: clamp(style.vol || 0, -45, 35),
+               pause: style.pause || 0, labels: style.labels || [],
+               recognized: !!style.recognized, emotion: style.emotion || null,
+               signature: style.signature || "" };
+    }
+    // Bangla: gentle changes only — natural voice first.
+    return { pitch: clamp(Math.round((style.pitch || 0) * 0.5), -8, 8),
+             rate: clamp(Math.round((style.rate || 0) * 0.6), -8, 8),
+             vol: clamp(Math.round((style.vol || 0) * 0.6), -12, 12),
+             pause: style.pause || 0, labels: style.labels || [],
+             recognized: !!style.recognized, emotion: style.emotion || null,
+             signature: style.signature || "" };
+  }
+  function emotionStyleJs(text, lg, context, dialogue){
+    var emotion = detectEmotionJs(text, context);
+    var base = EMOTION_PROSODY_JS[emotion];
+    var intensity = dialogue ? 1.25 : 1;
+    var style = { pitch: base.pitch * intensity, rate: base.rate * intensity,
+                  vol: base.vol * intensity, pause: base.pause,
+                  labels: emotion === "neutral" ? [] : ["auto " + emotion],
+                  recognized: emotion !== "neutral", emotion: emotion,
+                  signature: "auto|" + emotion };
+    if (dialogue && emotion === "neutral"){
+      style.pitch = 4; style.rate = 2; style.vol = 4;
+    }
+    return dampStyleForLang(style, lg);
+  }
+  function formatDuration(totalSec){
+    if (!isFinite(totalSec) || totalSec == null || totalSec < 0) return "";
+    var sec = Math.round(totalSec);
+    var hr = Math.floor(sec / 3600);
+    var min = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    if (hr > 0) return hr + " hr " + min + " min " + s + " sec";
+    if (min > 0) return min + " min " + s + " sec";
+    return s + " sec";
+  }
+  function parseMp3Duration(buffer){
+    // Frame-accurate MP3 duration (works for joined emotion segments,
+    // where metadata can report only the first segment).
+    try {
+      var bytes = new Uint8Array(buffer);
+      var offset = 0;
+      if (bytes.length > 10 && bytes[0] === 0x49 && bytes[1] === 0x44 &&
+          bytes[2] === 0x33){
+        offset = 10 + ((bytes[6] & 0x7f) << 21) + ((bytes[7] & 0x7f) << 14) +
+                 ((bytes[8] & 0x7f) << 7) + (bytes[9] & 0x7f);
+      }
+      var bitratesV1 = [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0];
+      var bitratesV2 = [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160,0];
+      var sampleRates = { 3: [44100,48000,32000], 2: [22050,24000,16000],
+                          0: [11025,12000,8000] };
+      var duration = 0, frames = 0;
+      while (offset + 4 <= bytes.length){
+        if (bytes[offset] !== 0xff || (bytes[offset + 1] & 0xe0) !== 0xe0){
+          offset++;
+          continue;
+        }
+        var version = (bytes[offset + 1] >> 3) & 0x03;
+        var layer = (bytes[offset + 1] >> 1) & 0x03;
+        var bitrateIdx = (bytes[offset + 2] >> 4) & 0x0f;
+        var sampleIdx = (bytes[offset + 2] >> 2) & 0x03;
+        var padding = (bytes[offset + 2] >> 1) & 0x01;
+        if (version === 1 || layer !== 1 || bitrateIdx === 0 ||
+            bitrateIdx === 15 || sampleIdx === 3){
+          offset++;
+          continue;
+        }
+        var bitrate = (version === 3 ? bitratesV1 : bitratesV2)[bitrateIdx] * 1000;
+        var sampleRate = sampleRates[version][sampleIdx];
+        var samples = version === 3 ? 1152 : 576;
+        var frameLength = Math.floor((samples / 8) * bitrate / sampleRate) + padding;
+        if (frameLength < 4){ offset++; continue; }
+        duration += samples / sampleRate;
+        frames++;
+        offset += frameLength;
+      }
+      return frames ? duration : null;
+    } catch (e) { return null; }
+  }
   /*PURE-END*/
 
   // ---- Instruction presets + live feedback ----
@@ -3844,12 +4130,18 @@
         PRESETS[idx].text === value ? "true" : "false");
     });
     if (!value){
-      appliedEl.className = "applied";
-      appliedEl.textContent = "";
+      if (autoEmotion){
+        appliedEl.className = "applied show";
+        appliedEl.textContent = "Auto Emotion is on ✅ The voice will follow " +
+          "the story's feeling — happy, sad, angry, afraid, surprised or calm.";
+      } else {
+        appliedEl.className = "applied";
+        appliedEl.textContent = "";
+      }
     } else if (instructionStyle.recognized){
       appliedEl.className = "applied show";
       appliedEl.textContent = "Got it ✅ " + instructionStyle.labels.join(" • ") +
-        " — the voice will be generated this way.";
+        " — your instruction comes first, before Auto Emotion.";
     } else {
       appliedEl.className = "applied show warn";
       appliedEl.textContent = "That instruction was not understood. Try words like — " +
@@ -3861,6 +4153,25 @@
     }
   }
   instructionEl.addEventListener("input", refreshInstruction);
+  function syncAutoEmotionUi(){
+    if (autoEmotionEl) autoEmotionEl.checked = autoEmotion;
+    if (guestAutoEmotionEl) guestAutoEmotionEl.checked = autoEmotion;
+  }
+  function setAutoEmotion(value){
+    autoEmotion = !!value;
+    try { localStorage.setItem("aiVoiceAutoEmotion", autoEmotion ? "1" : "0"); }
+    catch (e) {}
+    syncAutoEmotionUi();
+    refreshInstruction();
+    settingsChanged("autoEmotion");
+  }
+  if (autoEmotionEl) autoEmotionEl.addEventListener("change", function(){
+    setAutoEmotion(autoEmotionEl.checked);
+  });
+  if (guestAutoEmotionEl) guestAutoEmotionEl.addEventListener("change", function(){
+    setAutoEmotion(guestAutoEmotionEl.checked);
+  });
+  syncAutoEmotionUi();
   refreshInstruction();
 
   // ---- Microsoft neural voice over WebSocket ----
@@ -3980,6 +4291,11 @@
         voice: voiceId,
         rate: ratePct || "-4%",
         pitchHz: opts.pitchHz || 0,
+        lang: opts.lang || lang,
+        baseRatePct: opts.baseRatePct,
+        basePitchHz: opts.basePitchHz,
+        autoEmotion: opts.autoEmotion !== undefined ? !!opts.autoEmotion : autoEmotion,
+        instructionStyle: opts.instructionStyle || null,
         guest: !currentUser
       }),
       signal: ctrl ? ctrl.signal : undefined
@@ -4003,9 +4319,19 @@
     return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + lang +
            "&ttsspeed=" + ttsspeed + "&q=" + encodeURIComponent(chunk);
   }
+  function styleForChunk(chunk, styleSnap, lg){
+    // User instruction first; otherwise Auto Emotion per segment.
+    if (styleSnap && styleSnap.recognized)
+      return dampStyleForLang(styleSnap, lg || lang);
+    if (!autoEmotion)
+      return dampStyleForLang({ pitch: 0, rate: 0, vol: 0, pause: 0,
+                                labels: [], recognized: false }, lg || lang);
+    var dialogue = /^\s*["“«]/.test(chunk);
+    return emotionStyleJs(chunk, lg || lang, "", dialogue);
+  }
   function googleParts(text, styleSnap){
     var chunks;
-    if (styleSnap && styleSnap.pause > 0){
+    if ((styleSnap && styleSnap.pause > 0) || autoEmotion){
       // One sentence per part, so a real pause can sit between sentences.
       var sentences = [];
       splitSentences(text).forEach(function(s){
@@ -4017,7 +4343,8 @@
     }
     return chunks.map(function(chunk){
       return { text: chunk, engine: "google", blob: null, blobUrl: null,
-               remoteUrl: googleUrl(chunk), ready: true };
+               remoteUrl: googleUrl(chunk), ready: true,
+               style: styleForChunk(chunk, styleSnap, lang) };
     });
   }
 
@@ -4037,7 +4364,8 @@
     }
     // Instruction on the Google voice: rate shifts speed, pitch shifts the
     // playback rate without pitch correction so the voice really rises/falls.
-    var st = appliedStyle || { pitch: 0, rate: 0 };
+    var st = (part && part.style) ||
+             dampStyleForLang(appliedStyle, lang) || { pitch: 0, rate: 0 };
     var rate = base.rate * (1 + st.rate / 100);
     // Arjun's extra depth is halved here: the male base rate above
     // already deepens him, and both together sounded muddy.
@@ -4056,8 +4384,10 @@
     var r = rateFor(part);
     audio.playbackRate = r.rate;
     // Volume is baked into neural audio; only steer the Google voice here.
-    var vol = (part && part.engine === "google" && appliedStyle)
-      ? 1 + appliedStyle.vol / 100 : 1;
+    var partStyle = part && (part.style ||
+      dampStyleForLang(appliedStyle, lang));
+    var vol = (part && part.engine === "google" && partStyle)
+      ? 1 + partStyle.vol / 100 : 1;
     audio.volume = Math.max(0.15, Math.min(1, vol));
     try { audio.preservesPitch = r.preserve; } catch (e) {}
     try { audio.mozPreservesPitch = r.preserve; } catch (e) {}
@@ -4074,7 +4404,8 @@
     playerMeta.textContent = LANG_NAMES[lang] + " • " + genderWord +
       " (" + voiceName + ") • " + engineWord +
       (appliedStyle && appliedStyle.labels.length
-        ? " • Instruction: " + appliedStyle.labels.join(", ") : "") +
+        ? " • Instruction: " + appliedStyle.labels.join(", ")
+        : (autoEmotion ? " • Auto Emotion" : "")) +
       (total > 1 ? " • Part " + Math.min(cur + 1, total) + " / " + total : "") +
       (generating ? " • Generating " + readyCount() + " / " + total : "") +
       " • Listen first, then save or delete";
@@ -4104,10 +4435,13 @@
     }
     cur = index;
     var gen = localGen;
-    var u = new SpeechSynthesisUtterance(localChunks[index]);
+    var chunk = localChunks[index];
+    var chunkTextValue = typeof chunk === "string" ? chunk : chunk.text;
+    var chunkStyle = typeof chunk === "string" ? appliedStyle : chunk.style;
+    var u = new SpeechSynthesisUtterance(chunkTextValue);
     if (localVoice){ u.voice = localVoice; u.lang = localVoice.lang; }
     else u.lang = lang === "en" ? "en-IN" : lang === "bn" ? "bn-IN" : "hi-IN";
-    var p = localProsody(currentVoice(), localVoice, appliedStyle);
+    var p = localProsody(currentVoice(), localVoice, chunkStyle, lang);
     u.rate = p.rate; u.pitch = p.pitch; u.volume = p.volume;
     playing = true;
     playBtn.textContent = "⏸ Pause";
@@ -4115,8 +4449,8 @@
     setStatus("Playing…");
     u.onend = function(){
       if (gen !== localGen || !playing) return;
-      var pauseMs = appliedStyle && appliedStyle.pause > 0
-        ? (appliedStyle.pause >= 2 ? 700 : 400) : 60;
+      var pauseMs = chunkStyle && chunkStyle.pause > 0
+        ? (chunkStyle.pause >= 2 ? 700 : 400) : 60;
       wave.classList.remove("playing");
       setTimeout(function(){
         if (gen === localGen && playing) speakLocalPart(index + 1);
@@ -4212,6 +4546,7 @@
     parts.forEach(function(p){ if (p.blobUrl) URL.revokeObjectURL(p.blobUrl); });
     parts = []; localChunks = []; localVoice = null;
     engine = null; cur = 0; loadedIndex = -1;
+    updatePlayerDuration(null, false, false);
   }
   delBtn.addEventListener("click", function(){
     genId++;
@@ -4228,16 +4563,26 @@
 
   // ---- Generate ----
   function delay(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function baseRatePctFor(lg, speedValue){
+    if (lg === "bn")
+      return speedValue === "slow" ? -12 : speedValue === "fast" ? 10 : -2;
+    return speedValue === "slow" ? -20 : speedValue === "fast" ? 20 : -4;
+  }
   function neuralRate(styleSnap){
-    var base = speed === "slow" ? -20 : speed === "fast" ? 20 : -4;
-    var total = base + (styleSnap ? styleSnap.rate : 0);
-    total = Math.max(-50, Math.min(50, total));
+    // Base rate only: the server adds the instruction / Auto Emotion
+    // delta once, so prosody is never applied twice.
+    var total = baseRatePctFor(lang, speed);
     return (total >= 0 ? "+" : "") + total + "%";
   }
   function neuralOpts(styleSnap){
     return {
-      pitchHz: (styleSnap ? styleSnap.pitch : 0) + (currentVoice().pitchHz || 0),
+      pitchHz: currentVoice().pitchHz || 0,
+      basePitchHz: currentVoice().pitchHz || 0,
+      baseRatePct: baseRatePctFor(lang, speed),
       volumePct: styleSnap ? styleSnap.vol : 0,
+      instructionStyle: styleSnap && styleSnap.recognized ? styleSnap : null,
+      autoEmotion: autoEmotion,
+      lang: lang,
       pauseLevel: Math.max(1, styleSnap ? styleSnap.pause : 0),
       useBreaks: breaksOk,
       format: audioFormat
@@ -4273,6 +4618,7 @@
         part.blob = blob;
         part.blobUrl = URL.createObjectURL(blob);
         part.ready = true;
+        measurePartDuration(part, id);
       }).catch(function(){
         if (id !== genId) return;
         // Keep the story going with the Google voice for this chunk.
@@ -4325,7 +4671,9 @@
     breaksOk = true;
     setStatus(styleSnap.labels.length
       ? "Generating voice as instructed (" + styleSnap.labels.join(", ") + "), please wait…"
-      : "Generating voice, please wait…");
+      : (autoEmotion
+          ? "Generating voice with Auto Emotion — following the story's feeling, please wait…"
+          : "Generating voice, please wait…"));
 
     stopPreview();
     var text = normalizeText(raw, lang);
@@ -4377,6 +4725,7 @@
       parts[0].blob = blob;
       parts[0].blobUrl = URL.createObjectURL(blob);
       parts[0].ready = true;
+      measurePartDuration(parts[0], id);
       playerTitle.textContent = "Voice ready ✅";
       addCreation(raw);
       setStatus(res.vid !== voice.id
@@ -4399,7 +4748,10 @@
           engine = "local";
           localChunks = [];
           splitSentences(text).forEach(function(s){
-            splitLong(s, 220).forEach(function(p){ localChunks.push(p); });
+            splitLong(s, 220).forEach(function(p){
+              localChunks.push({ text: p,
+                                 style: styleForChunk(p, styleSnap, lang) });
+            });
           });
           setStatus("Natural voice could not be made — your new text is " +
             "ready in the browser voice. Press ▶ Play.", "err");
@@ -4408,6 +4760,10 @@
           setStatus("Natural voice could not be made — your new text is " +
             "ready in the standard voice. Press ▶ Play.", "err");
         }
+        var charsPerSec = lang === "en" ? 14 : lang === "bn" ? 12 : 13;
+        var speedFactor = speed === "slow" ? 0.85 : speed === "fast" ? 1.15 : 1;
+        updatePlayerDuration(raw.length / charsPerSec / speedFactor,
+                             false, true);
         updateMeta();
         updateVoiceNote();
         playerCard.scrollIntoView({behavior:"smooth", block:"nearest"});
@@ -4616,20 +4972,26 @@
   guestAudio.addEventListener("ended", function(){
     if (guestQueue.length){
       var next = guestQueue.shift();
-      playGuestSrc(next.src, next.voice, guestKey);
+      playGuestSrc(next.src, next.voice, guestKey, next.style);
       return;
     }
     guestKey = null;
     guestPlayingCustomKey = null;
     updateGuestIcons();
   });
-  function playGuestSrc(src, voice, key){
+  function playGuestSrc(src, voice, key, style){
     guestAudio.src = src;
     var isGoogle = src.indexOf("translate.google") >= 0;
     var deep = isGoogle && voice.gender === "male";
-    var variant = isGoogle ? 1 + (voice.pitchHz || 0) / (deep ? 320 : 160) : 1;
-    guestAudio.playbackRate = (deep ? 0.78 : 1) * variant;
-    try { guestAudio.preservesPitch = !deep && variant === 1; } catch (e) {}
+    var st = isGoogle ? dampStyleForLang(style, guestLang) : null;
+    var variant = isGoogle
+      ? 1 + ((voice.pitchHz || 0) + (st ? st.pitch : 0)) / (deep ? 320 : 160)
+      : 1;
+    guestAudio.playbackRate = (deep ? 0.78 : 1) * variant *
+      (st ? 1 + st.rate / 100 : 1);
+    guestAudio.volume = st
+      ? Math.max(0.15, Math.min(1, 1 + st.vol / 100)) : 1;
+    try { guestAudio.preservesPitch = !deep && variant === 1 && !st; } catch (e) {}
     guestKey = key;
     guestLoadingKey = null;
     var p = guestAudio.play();
@@ -4656,42 +5018,61 @@
       if (gen !== guestGen) return;
       var locale = voice.id.split(",")[0].trim();
       var browserVoice = pickLocalVoiceFrom(voices, lg, voice.gender, locale);
+      var segments = [];
+      splitSentences(text).forEach(function(sentence){
+        splitLong(sentence, 190).forEach(function(piece){
+          segments.push({ text: piece,
+                          style: styleForChunk(piece, null, lg) });
+        });
+      });
+      if (!segments.length) segments = [{ text: text, style: null }];
       if (!browserVoice || maleNeedsGoogleAudio(voice, browserVoice)){
         // Standard voice fallback, split so long lines still play fully.
-        var chunks = chunkText(text, 190);
-        var urls = chunks.map(function(chunk){
-          return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" +
-            lg + "&ttsspeed=1&q=" + encodeURIComponent(chunk);
+        var items = segments.map(function(segment){
+          return { src: "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" +
+                     lg + "&ttsspeed=1&q=" + encodeURIComponent(segment.text),
+                   voice: voice, style: segment.style };
         });
-        guestQueue = urls.slice(1).map(function(src){ return { src: src, voice: voice }; });
+        guestQueue = items.slice(1);
         if (onStart) onStart();
-        playGuestSrc(urls[0], voice, key);
+        playGuestSrc(items[0].src, voice, key, items[0].style);
         return;
       }
       speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.voice = browserVoice;
-      u.lang = browserVoice.lang;
-      var p = localProsody(voice, browserVoice, null);
-      u.rate = p.deepen ? p.rate : Math.max(p.rate, 0.95);
-      u.pitch = p.pitch; u.volume = 1;
       guestKey = key;
       guestLoadingKey = null;
-      u.onend = function(){
+      var speakSegment = function(index){
         if (gen !== guestGen) return;
-        guestKey = null; guestPlayingCustomKey = null; updateGuestIcons();
-      };
-      u.onerror = function(ev){
-        if (gen !== guestGen) return;
-        guestKey = null; guestPlayingCustomKey = null; updateGuestIcons();
-        if (!ev || (ev.error !== "canceled" && ev.error !== "interrupted"))
-          guestStatus("Could not play your line. Check your internet and tap Listen Free again.", "err");
+        if (index >= segments.length){
+          guestKey = null; guestPlayingCustomKey = null; updateGuestIcons();
+          return;
+        }
+        var segment = segments[index];
+        var u = new SpeechSynthesisUtterance(segment.text);
+        u.voice = browserVoice;
+        u.lang = browserVoice.lang;
+        var p = localProsody(voice, browserVoice, segment.style, lg);
+        u.rate = p.deepen ? p.rate : Math.max(p.rate, 0.95);
+        u.pitch = p.pitch; u.volume = p.volume;
+        u.onend = function(){
+          if (gen !== guestGen) return;
+          var pauseMs = segment.style && segment.style.pause > 0
+            ? (segment.style.pause >= 2 ? 700 : 400) : 60;
+          setTimeout(function(){ speakSegment(index + 1); }, pauseMs);
+        };
+        u.onerror = function(ev){
+          if (gen !== guestGen) return;
+          guestKey = null; guestPlayingCustomKey = null; updateGuestIcons();
+          if (!ev || (ev.error !== "canceled" && ev.error !== "interrupted"))
+            guestStatus("Could not play your line. Check your internet and tap Listen Free again.", "err");
+        };
+        speechSynthesis.speak(u);
       };
       if (onStart) onStart();
       updateGuestIcons();
       setTimeout(function(){
         if (gen !== guestGen) return;
-        speechSynthesis.speak(u);
+        speakSegment(0);
         setTimeout(updateGuestIcons, 150);
       }, 50);
     });
@@ -4730,8 +5111,13 @@
     var attempts = neuralAttempts(voice);
     var tryAt = function(i){
       if (i >= attempts.length) return Promise.reject(new Error("no voice"));
-      return synthNeural(text, attempts[i].vid, "-4%", neuralTimeout(voice, 8000),
-                         { format: attempts[i].fmt, pitchHz: voice.pitchHz || 0 })
+      return synthNeural(text, attempts[i].vid, lg === "bn" ? "-2%" : "-4%",
+                         neuralTimeout(voice, 8000),
+                         { format: attempts[i].fmt, pitchHz: voice.pitchHz || 0,
+                           basePitchHz: voice.pitchHz || 0,
+                           baseRatePct: lg === "bn" ? -2 : -4,
+                           autoEmotion: isSample ? false : autoEmotion,
+                           instructionStyle: null, lang: lg })
         .then(function(blob){ audioFormat = attempts[i].fmt; return blob; })
         .catch(function(){ return tryAt(i + 1); });
     };
@@ -4741,6 +5127,15 @@
       if (isSample) sampleUrls[sampleCacheKey(lg, voice)] = url;
       if (onStart) onStart();
       playGuestSrc(url, voice, key);
+      if (!isSample){
+        measureAudioDuration(blob).then(function(sec){
+          if (gen !== guestGen || !sec) return;
+          guestStatus("Playing your line in " + voice.name + " voice ✅ " +
+            "⏱ Duration: " + formatDuration(sec) +
+            (autoEmotion ? " • Auto Emotion" : "") +
+            " — log in for longer text and MP3 saving.", "ok");
+        });
+      }
     }).catch(function(){
       if (gen !== guestGen) return;
       speakGuestLocal(text, voice, lg, key, gen, onStart);
