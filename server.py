@@ -539,6 +539,101 @@ async def handle_paypal_ipn(request: web.Request) -> web.Response:
     return web.Response(status=200, text="ok")
 
 
+SITE_URL = "https://text-to-voice-78om.onrender.com"
+
+
+def _simple_page(title: str, body: str) -> web.Response:
+    html = (
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        f"<title>{title} | AI Voice</title>"
+        "<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;"
+        "padding:28px 20px;line-height:1.65;color:#17122b}h1{font-size:30px}"
+        "a{color:#5b21b6}</style></head><body>"
+        f"<h1>{title}</h1>{body}"
+        "<p><a href=\"/\">Back to AI Voice</a> · "
+        "<a href=\"/privacy\">Privacy Policy</a> · "
+        "<a href=\"/terms\">Terms of Use</a></p></body></html>"
+    )
+    return web.Response(text=html, content_type="text/html")
+
+
+async def handle_privacy(request: web.Request) -> web.Response:
+    return _simple_page("Privacy Policy", """
+<p>AI Voice turns text you enter into spoken audio in English, Bangla and Hindi.</p>
+<h2>What we receive</h2>
+<ul>
+<li><strong>Text you type:</strong> sent to our server and on to the voice
+service that creates the audio, only so your voice can be generated.</li>
+<li><strong>Google sign-in:</strong> if you use Continue with Google, Google
+shares your name, email address and profile picture with us so we can sign
+you in and show your account. We do not receive your Google password.</li>
+<li><strong>Email sign-in:</strong> your email address is used to send a
+verification code and to identify your account.</li>
+<li><strong>Payments:</strong> PayPal and UPI apps handle your payment
+details themselves. We do not receive your card number or UPI PIN. We may
+see the payment amount, transaction ID and the email you paid from, so your
+plan can be activated.</li>
+</ul>
+<h2>Saved voices</h2>
+<p>My Voice / History is stored in your own browser on this device (the
+newest 50 voices per login email). It is not uploaded to our server, it will
+not appear on another device or browser, and clearing your browser data
+deletes it. Download MP3s you want to keep.</p>
+<h2>Browser storage</h2>
+<p>Your browser stores a sign-in token so you stay logged in. Clearing site
+data signs you out and removes saved History voices.</p>
+<h2>Questions</h2>
+<p>Contact the seller using the details on your payment receipt.</p>
+""")
+
+
+async def handle_terms(request: web.Request) -> web.Response:
+    return _simple_page("Terms of Use", """
+<p>By using AI Voice you agree to these terms.</p>
+<h2>Plans</h2>
+<ul>
+<li>Free Plan: listen free; up to 1,500 characters after login.</li>
+<li>50,000 Characters Plan: $10 by PayPal, or &#8377;800 by UPI scanner.</li>
+<li>Unlimited Plan: $20 by PayPal, or &#8377;1,500 by UPI scanner.</li>
+</ul>
+<h2>Activation</h2>
+<p>Paid plans are activated manually. After paying, send the payment
+screenshot or PayPal transaction ID to the seller; you will receive an
+activation code to enter in the dashboard. Keep your payment receipt until
+your plan is active.</p>
+<h2>Saved voices</h2>
+<p>My Voice / History is kept only in your browser on this device (newest 50
+voices per login email), not on our server. It does not move to another
+device, and clearing browser data deletes it, so download MP3s you want to
+keep.</p>
+<h2>Your text</h2>
+<p>You are responsible for the text you enter and for how you use the audio
+you generate. Do not use the service for unlawful content or to impersonate
+another person.</p>
+<h2>Availability</h2>
+<p>The service is provided as available; voices, limits and prices may change,
+and the free hosting may take a short time to wake up on the first visit.</p>
+""")
+
+
+async def handle_robots(request: web.Request) -> web.Response:
+    return web.Response(
+        text=f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n",
+        content_type="text/plain")
+
+
+async def handle_sitemap(request: web.Request) -> web.Response:
+    urls = "".join(
+        f"<url><loc>{SITE_URL}{path}</loc></url>"
+        for path in ("/", "/privacy", "/terms"))
+    return web.Response(
+        text=('<?xml version="1.0" encoding="UTF-8"?>'
+              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+              f"{urls}</urlset>"),
+        content_type="application/xml")
+
+
 async def handle_index(request: web.Request) -> web.FileResponse:
     return web.FileResponse(os.path.join(os.path.dirname(__file__), "public", "index.html"))
 
@@ -546,6 +641,10 @@ async def handle_index(request: web.Request) -> web.FileResponse:
 def main() -> None:
     app = web.Application()
     app.router.add_get("/", handle_index)
+    app.router.add_get("/privacy", handle_privacy)
+    app.router.add_get("/terms", handle_terms)
+    app.router.add_get("/robots.txt", handle_robots)
+    app.router.add_get("/sitemap.xml", handle_sitemap)
     app.router.add_get("/api/health", handle_health)
     app.router.add_post("/api/tts", handle_tts)
     app.router.add_get("/api/auth/config", handle_auth_config)
