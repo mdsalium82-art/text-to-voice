@@ -38,12 +38,30 @@ PORT = int(os.environ.get("PORT", "8000"))
 # Bump together with <meta name="app-build"> in public/index.html on every
 # page change: a browser holding an old cached page sees the mismatch via
 # /api/health and reloads itself once onto the new page.
-BUILD_ID = "2026-12-21-sarvam-switch1"
+BUILD_ID = "2026-12-25-razorpay1"
 SARVAM_API_KEY = os.environ.get("SARVAM_API_KEY", "").strip()
 SARVAM_MODEL = os.environ.get("SARVAM_MODEL", "bulbul:v3").strip() or "bulbul:v3"
 AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "").strip()
 AZURE_REGION = os.environ.get("AZURE_SPEECH_REGION", "").strip()
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
+# --- Razorpay (INR checkout for India; auto-activates the plan) ---
+# Key ID is public (sent to Checkout.js); key secret and webhook secret
+# are server-only env values and are never sent to the page or logged.
+RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "").strip()
+RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "").strip()
+RAZORPAY_API_BASE = os.environ.get(
+    "RAZORPAY_API_BASE", "https://api.razorpay.com/v1").strip().rstrip("/")
+RAZORPAY_SITE_ID = "ai-voice"
+RAZORPAY_PLANS = {
+    "starter": {
+        "plan": "starter", "name": "AI Voice 50,000 Characters Plan",
+        "amount_paise": 80000, "amount_inr": 800, "chars": 50000,
+    },
+    "unlimited": {
+        "plan": "unlimited", "name": "AI Voice Unlimited Plan",
+        "amount_paise": 150000, "amount_inr": 1500, "chars": None,
+    },
+}
 # --- PayPal (Website Payments Standard; only the seller email is needed) ---
 # Paid plans, charged in USD by PayPal on BOTH plans:
 #   starter-50000 : $10 = 50,000 characters
@@ -2102,6 +2120,8 @@ async def handle_health(request: web.Request) -> web.Response:
             "databaseConfigured": _db_configured(),
             "emailPasswordConfigured": _email_auth_configured(),
             "googleConfigured": _google_configured(),
+            "razorpayConfigured": _razorpay_configured(),
+            "webhookConfigured": bool(RAZORPAY_WEBHOOK_SECRET),
             "paypal": {"email": PAYPAL_EMAIL, "currency": "USD",
                        "plans": PAYPAL_PLANS,
                        "paymentsRecorded": len(paypal_payments)},
@@ -2109,22 +2129,381 @@ async def handle_health(request: web.Request) -> web.Response:
     )
 
 
+# --- Razorpay checkout: order -> Checkout.js -> verify -> auto-activate ---
+# The browser only ever sees the public key ID and the order ID. Amount,
+# currency, plan and account email are re-checked on the server against
+# Razorpay's own payment/order records before any plan is turned on, and
+# the payments table's unique provider_txn_id makes verify + webhook
+# retries idempotent (a duplicate never extends the plan twice).
+
+
+class RazorpayError(Exception):
+    pass
+
+
+def _razorpay_configured() -> bool:
+    return bool(RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)
+
+
+def _razorpay_checkout_signature_valid(order_id, payment_id, signature,
+                                       secret=None) -> bool:
+    secret = RAZORPAY_KEY_SECRET if secret is None else secret
+    if not (secret and order_id and payment_id and signature):
+        return False
+    expected = hmac.new(
+        secret.encode(), f"{order_id}|{payment_id}".encode(),
+        hashlib.sha256).hexdigest()
+    return hmac.compare_digest(str(signature), expected)
+
+
+def _razorpay_webhook_signature_valid(body: bytes, signature,
+                                      secret=None) -> bool:
+    secret = RAZORPAY_WEBHOOK_SECRET if secret is None else secret
+    if not (secret and signature):
+        return False
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(str(signature), expected)
+
+
+async def _razorpay_api(method: str, path: str, payload=None) -> dict:
+    """One Razorpay API call with HTTP Basic auth (key ID + secret)."""
+    if not _razorpay_configured():
+        raise RazorpayError("Razorpay is not configured")
+    auth = base64.b64encode(
+        f"{RAZORPAY_KEY_ID}:{RAZORPAY_KEY_SECRET}".encode()).decode()
+    try:
+        async with ClientSession(timeout=ClientTimeout(total=20)) as session:
+            async with session.request(
+                    method, f"{RAZORPAY_API_BASE}{path}", json=payload,
+                    headers={"Authorization": f"Basic {auth}",
+                             "Content-Type": "application/json"}) as r:
+                text = await r.text()
+                if r.status not in (200, 201):
+                    # Status only in the log: never the body or credentials.
+                    log.warning("Razorpay API failed method=%s path=%s "
+                                "status=%s", method, path, r.status)
+                    raise RazorpayError(f"Razorpay HTTP {r.status}")
+                data = json.loads(text) if text else {}
+                return data if isinstance(data, dict) else {}
+    except RazorpayError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        log.warning("Razorpay API error method=%s path=%s type=%s",
+                    method, path, type(e).__name__)
+        raise RazorpayError("Razorpay request failed") from e
+
+
+def _validate_razorpay_payment(payment: dict, order: dict = None):
+    """Check a Razorpay payment against our plans. Returns (plan_key,
+    account_email, plan_info) or raises ValueError with a safe reason."""
+    if not isinstance(payment, dict):
+        raise ValueError("payment record missing")
+    order = order if isinstance(order, dict) else {}
+    # Order notes are authoritative (we set them at order creation); fall
+    # back to payment notes when the order record was not fetched.
+    notes = order.get("notes") or payment.get("notes") or {}
+    if not isinstance(notes, dict):
+        notes = {}
+    if str(notes.get("site") or "") != RAZORPAY_SITE_ID:
+        raise ValueError("payment is not for this site")
+    plan_key = str(notes.get("plan") or "").strip().lower()
+    plan_info = RAZORPAY_PLANS.get(plan_key)
+    if plan_info is None:
+        raise ValueError("unknown plan")
+    email = str(notes.get("account_email") or "").strip().lower()
+    if not EMAIL_RE.match(email):
+        raise ValueError("account email missing")
+    if str(payment.get("status") or "") != "captured":
+        raise ValueError("payment is not captured")
+    if str(payment.get("currency") or "") != "INR":
+        raise ValueError("currency is not INR")
+    try:
+        amount = int(payment.get("amount"))
+    except (TypeError, ValueError):
+        raise ValueError("amount missing")
+    if amount != plan_info["amount_paise"]:
+        raise ValueError("amount does not match the plan")
+    if order:
+        if str(order.get("currency") or "") != "INR":
+            raise ValueError("order currency is not INR")
+        try:
+            order_amount = int(order.get("amount"))
+        except (TypeError, ValueError):
+            raise ValueError("order amount missing")
+        if order_amount != plan_info["amount_paise"]:
+            raise ValueError("order amount does not match the plan")
+        if str(order.get("id") or "") != str(payment.get("order_id") or ""):
+            raise ValueError("payment does not belong to the order")
+    if not str(payment.get("id") or ""):
+        raise ValueError("payment id missing")
+    if not str(payment.get("order_id") or ""):
+        raise ValueError("order id missing")
+    return plan_key, email, plan_info
+
+
+async def _db_get_payment_by_txn(provider_txn_id: str):
+    rows = await _db_request(
+        "GET", "payments",
+        params={"select": "*", "provider_txn_id": f"eq.{provider_txn_id}",
+                "limit": "1"})
+    return rows[0] if rows else None
+
+
+async def _activate_razorpay_payment(payment: dict, order: dict = None,
+                                     now=None) -> dict:
+    """Record a captured Razorpay payment and turn the plan on for
+    30 days. Idempotent: the same payment ID activates only once, so a
+    checkout verify followed by a webhook (or webhook retries) cannot
+    extend the plan twice."""
+    plan_key, email, plan_info = _validate_razorpay_payment(payment, order)
+    payment_id = str(payment["id"])
+    existing = await _db_get_payment_by_txn(payment_id)
+    if existing:
+        return {"duplicate": True, "plan": plan_key, "email": email,
+                "planUntil": None}
+    user = await _db_get_user(email)
+    if not user:
+        raise ValueError("account not found")
+    if _is_disabled(user):
+        raise ValueError("account is disabled")
+    now = now or datetime.now(timezone.utc)
+    plan_until = now + timedelta(days=30)
+    inserted = await _db_insert_payment({
+        "user_id": user.get("id"),
+        "provider": "razorpay",
+        "provider_txn_id": payment_id,
+        "buyer_email": str(payment.get("email") or email),
+        "account_email": email,
+        "razorpay_payment_id": payment_id,
+        "razorpay_order_id": str(payment["order_id"]),
+        "amount_paise": plan_info["amount_paise"],
+        "amount_inr": plan_info["amount_inr"],
+        "plan": plan_key,
+        "status": "captured",
+    })
+    if inserted is None:
+        # Lost a race with the webhook/verify twin: already recorded.
+        return {"duplicate": True, "plan": plan_key, "email": email,
+                "planUntil": None}
+    try:
+        updated = await _db_update_user(email, {
+            "plan": plan_key,
+            "chars_limit": plan_info["chars"],
+            "plan_started_at": now.isoformat(),
+            "plan_until": plan_until.isoformat(),
+        })
+    except DatabaseError:
+        # Roll the claim back so Razorpay's retry can activate properly
+        # instead of being swallowed as a duplicate.
+        try:
+            await _db_request(
+                "DELETE", "payments",
+                params={"provider_txn_id": f"eq.{payment_id}"})
+        except DatabaseError:
+            pass
+        raise
+    return {"duplicate": False, "plan": plan_key, "email": email,
+            "planUntil": plan_until.isoformat(),
+            "user": _public_user(updated) if updated else None}
+
+
+async def _fetch_razorpay_payment_and_order(payment_id: str):
+    """Fetch Razorpay's own payment + order records; capture first if the
+    payment is only authorized (dashboard auto-capture off)."""
+    payment = await _razorpay_api("GET", f"/payments/{payment_id}")
+    if str(payment.get("status") or "") == "authorized":
+        payment = await _razorpay_api(
+            "POST", f"/payments/{payment_id}/capture",
+            {"amount": payment.get("amount"),
+             "currency": payment.get("currency") or "INR"})
+    order = {}
+    order_id = str(payment.get("order_id") or "")
+    if order_id:
+        order = await _razorpay_api("GET", f"/orders/{order_id}")
+    return payment, order
+
+
+def _razorpay_unavailable() -> web.Response:
+    return web.json_response(
+        {"error": "Razorpay payment is not available yet. "
+                  "Please use the UPI QR below.",
+         "code": "razorpay_unavailable"}, status=503)
+
+
+async def handle_razorpay_order(request: web.Request) -> web.Response:
+    """Create a Razorpay order for the logged-in user's selected plan."""
+    email = _session_email(request)
+    if not email:
+        return web.json_response(
+            {"error": "Please log in first, then pay for your plan."},
+            status=401)
+    if not _razorpay_configured():
+        return _razorpay_unavailable()
+    data = await _json_body(request) or {}
+    plan_key = str(data.get("plan") or "").strip().lower()
+    plan_info = RAZORPAY_PLANS.get(plan_key)
+    if plan_info is None:
+        return web.json_response({"error": "Choose a valid plan."},
+                                 status=400)
+    if not _db_configured():
+        return web.json_response(
+            {"error": "Accounts are not ready yet. Please try again later."},
+            status=503)
+    try:
+        user = await _db_get_user(email)
+    except DatabaseError:
+        return web.json_response(
+            {"error": "Could not check your account. Please try again."},
+            status=502)
+    if not user:
+        return web.json_response(
+            {"error": "Please log in again, then pay for your plan."},
+            status=401)
+    if _is_disabled(user):
+        return _disabled_response()
+    receipt = (f"aivoice-{plan_key}-{int(time.time())}-"
+               f"{secrets.token_hex(3)}")[:40]
+    try:
+        order = await _razorpay_api("POST", "/orders", {
+            "amount": plan_info["amount_paise"],
+            "currency": "INR",
+            "receipt": receipt,
+            "payment_capture": 1,
+            "notes": {
+                "account_email": email,
+                "plan": plan_key,
+                "site": RAZORPAY_SITE_ID,
+            },
+        })
+    except RazorpayError:
+        return web.json_response(
+            {"error": "Could not start Razorpay payment. "
+                      "Please try again, or use the UPI QR below."},
+            status=502)
+    if not order.get("id"):
+        return web.json_response(
+            {"error": "Could not start Razorpay payment. "
+                      "Please try again, or use the UPI QR below."},
+            status=502)
+    return web.json_response({
+        "ok": True,
+        "keyId": RAZORPAY_KEY_ID,
+        "orderId": order["id"],
+        "amount": plan_info["amount_paise"],
+        "currency": "INR",
+        "plan": plan_key,
+        "name": "AI Voice",
+        "description": plan_info["name"] + " — 30 days",
+        "prefill": {"email": email,
+                    "name": str(user.get("name") or "")},
+    })
+
+
+async def handle_razorpay_verify(request: web.Request) -> web.Response:
+    """Verify a Checkout.js success signature, re-check the payment with
+    Razorpay, then auto-activate the logged-in user's plan."""
+    email = _session_email(request)
+    if not email:
+        return web.json_response(
+            {"error": "Please log in first, then pay for your plan."},
+            status=401)
+    if not _razorpay_configured():
+        return _razorpay_unavailable()
+    data = await _json_body(request) or {}
+    order_id = str(data.get("razorpay_order_id") or "").strip()
+    payment_id = str(data.get("razorpay_payment_id") or "").strip()
+    signature = str(data.get("razorpay_signature") or "").strip()
+    if not _razorpay_checkout_signature_valid(order_id, payment_id,
+                                              signature):
+        return web.json_response(
+            {"error": "Payment could not be verified. If money was "
+                      "deducted, your plan will still turn on "
+                      "automatically in a few minutes."}, status=400)
+    try:
+        payment, order = await _fetch_razorpay_payment_and_order(payment_id)
+    except RazorpayError:
+        return web.json_response(
+            {"error": "Payment received, but confirmation is delayed. "
+                      "Your plan will turn on automatically in a few "
+                      "minutes — please refresh your dashboard."},
+            status=502)
+    if str(payment.get("order_id") or "") != order_id:
+        return web.json_response(
+            {"error": "Payment could not be verified."}, status=400)
+    try:
+        result = await _activate_razorpay_payment(payment, order)
+    except ValueError as e:
+        log.warning("Razorpay verify rejected reason=%s", e)
+        return web.json_response(
+            {"error": "This payment does not match a plan on your "
+                      "account. Please contact support with your "
+                      "payment receipt."}, status=400)
+    except DatabaseError:
+        return web.json_response(
+            {"error": "Payment received, but activation is delayed. "
+                      "Your plan will turn on automatically in a few "
+                      "minutes — please refresh your dashboard."},
+            status=502)
+    if result["email"] != email:
+        # Signature + Razorpay records are valid, so the paying account
+        # was activated; never hand its details to a different login.
+        return web.json_response(
+            {"error": "This payment belongs to a different account."},
+            status=403)
+    return web.json_response({
+        "ok": True, "plan": result["plan"],
+        "planUntil": result["planUntil"],
+        "duplicate": result["duplicate"],
+        "user": result.get("user"),
+    })
+
+
 async def handle_razorpay_webhook(request: web.Request) -> web.Response:
-    """Payment confirmation from Razorpay. Verifies signature, then you
-    activate the user's plan in the database (see schema.sql / README)."""
+    """Razorpay webhook (payment.captured / order.paid). Verifies the
+    webhook signature over the raw body, then runs the same idempotent
+    activation as checkout verify. Served at both
+    /api/payment/razorpay/webhook and the older /api/payment/webhook."""
     body = await request.read()
     if not RAZORPAY_WEBHOOK_SECRET:
-        return web.json_response({"error": "Webhook secret not configured"}, status=501)
+        return web.json_response({"error": "Webhook secret not configured"},
+                                 status=501)
     signature = request.headers.get("X-Razorpay-Signature", "")
-    expected = hmac.new(
-        RAZORPAY_WEBHOOK_SECRET.encode(), body, hashlib.sha256
-    ).hexdigest()
-    if not hmac.compare_digest(signature, expected):
+    if not _razorpay_webhook_signature_valid(body, signature):
         return web.json_response({"error": "Bad signature"}, status=400)
-    # TODO: parse event payment.captured / subscription.activated,
-    # find user by notes.user_id, set plan='starter' (50,000 chars) or
-    # 'unlimited' per amount paid, plan_until=+30 days in DB.
-    return web.json_response({"ok": True})
+    try:
+        event = json.loads(body.decode("utf-8", "replace"))
+    except Exception:  # noqa: BLE001
+        return web.json_response({"error": "Bad payload"}, status=400)
+    event_name = str(event.get("event") or "")
+    if event_name not in ("payment.captured", "order.paid"):
+        return web.json_response({"ok": True, "ignored": event_name})
+    payload = event.get("payload") or {}
+    payment = ((payload.get("payment") or {}).get("entity") or {})
+    order = ((payload.get("order") or {}).get("entity") or {})
+    if not payment.get("id"):
+        return web.json_response({"ok": True, "ignored": "no payment"})
+    # Webhook payment notes may not carry the order notes; fetch the
+    # order record when they are missing (also confirms amount/notes).
+    notes = order.get("notes") or payment.get("notes") or {}
+    if not order and _razorpay_configured() and (
+            not isinstance(notes, dict) or not notes.get("account_email")):
+        try:
+            _payment, order = await _fetch_razorpay_payment_and_order(
+                str(payment["id"]))
+            payment = _payment
+        except RazorpayError:
+            return web.json_response(
+                {"error": "Could not confirm payment yet"}, status=500)
+    try:
+        result = await _activate_razorpay_payment(payment, order)
+    except ValueError as e:
+        # Wrong amount/plan/site: acknowledge so Razorpay stops retrying.
+        log.warning("Razorpay webhook ignored reason=%s", e)
+        return web.json_response({"ok": True, "ignored": str(e)})
+    except DatabaseError:
+        return web.json_response({"error": "db failed"}, status=500)
+    return web.json_response({"ok": True, "plan": result["plan"],
+                              "duplicate": result["duplicate"]})
 
 
 async def handle_paypal_ipn(request: web.Request) -> web.Response:
@@ -2248,10 +2627,10 @@ verification code and to identify your account. Your account email, name,
 plan and a secure scrambled form of your password (never the password
 itself) are stored in our database so the same account works on another
 device.</li>
-<li><strong>Payments:</strong> PayPal and UPI apps handle your payment
-details themselves. We do not receive your card number or UPI PIN. We may
-see the payment amount, transaction ID and the email you paid from, so your
-plan can be activated.</li>
+<li><strong>Payments:</strong> Razorpay, PayPal and UPI apps handle your
+payment details themselves. We do not receive your card number or UPI PIN.
+We may see the payment amount, transaction ID and the email you paid from,
+so your plan can be activated.</li>
 </ul>
 <h2>Saved voices</h2>
 <p>My Voice / History is stored in your own browser on this device (the
@@ -2272,14 +2651,18 @@ async def handle_terms(request: web.Request) -> web.Response:
 <h2>Plans</h2>
 <ul>
 <li>Free Plan: 20,000 characters per day after login (about 30 minutes of voice), resetting every 24 hours.</li>
-<li>Starter Plan: 50,000 characters per month; $10 by PayPal, or &#8377;800 by UPI scanner.</li>
-<li>Unlimited Plan: no character limit; $20 by PayPal, or &#8377;1,500 by UPI scanner.</li>
+<li>Starter Plan: 50,000 characters for 30 days; $10 by PayPal, or
+&#8377;800 in India by Razorpay or UPI scanner.</li>
+<li>Unlimited Plan: no character limit for 30 days; $20 by PayPal, or
+&#8377;1,500 in India by Razorpay or UPI scanner.</li>
 </ul>
 <h2>Activation</h2>
-<p>Paid plans are activated manually. After paying, send the payment
-screenshot or PayPal transaction ID to the seller; you will receive an
-activation code to enter in the dashboard. Keep your payment receipt until
-your plan is active.</p>
+<p>Razorpay payments activate your plan automatically for 30 days as soon
+as the payment is confirmed. Direct UPI QR payments and PayPal payments
+are activated manually: after paying, send the payment screenshot or
+PayPal transaction ID to the seller and you will receive an activation
+code to enter in the dashboard. Keep your payment receipt until your plan
+is active.</p>
 <h2>Saved voices</h2>
 <p>My Voice / History is kept only in your browser on this device (newest 50
 voices per login email), not on our server. It does not move to another
@@ -2351,6 +2734,14 @@ def create_app() -> web.Application:
     app.router.add_post("/api/auth/password/set", handle_password_set)
     app.router.add_get("/api/owner/users", handle_owner_users)
     app.router.add_post("/api/owner/users/update", handle_owner_update_user)
+    app.router.add_post("/api/payment/razorpay/order",
+                        handle_razorpay_order)
+    app.router.add_post("/api/payment/razorpay/verify",
+                        handle_razorpay_verify)
+    app.router.add_post("/api/payment/razorpay/webhook",
+                        handle_razorpay_webhook)
+    # Older webhook path, kept so an already-configured Razorpay
+    # dashboard URL keeps working.
     app.router.add_post("/api/payment/webhook", handle_razorpay_webhook)
     app.router.add_post("/api/payment/paypal/ipn", handle_paypal_ipn)
     return app
