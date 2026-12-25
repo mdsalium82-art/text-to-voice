@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-build" content="2026-12-21-sarvam-switch1">
+<meta name="app-build" content="2026-12-25-razorpay1">
 <meta name="color-scheme" content="light dark">
 <script>
   // Start in the phone/computer's own mode; Settings can switch it after that.
@@ -254,6 +254,13 @@
     background:linear-gradient(135deg,#0070ba,#003087);color:#fff;
     font:inherit;font-size:18px;font-weight:800;margin:10px 0 4px}
   .paypal-btn .pp{color:#ffc439;font-style:italic}
+  .razorpay-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;min-height:58px;padding:12px 30px;border:0;border-radius:999px;cursor:pointer;
+    background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;
+    font:inherit;font-size:18px;font-weight:800;margin:14px 0 4px;
+    box-shadow:0 10px 24px rgba(109,40,217,.30)}
+  .razorpay-btn:disabled{opacity:.55;cursor:default;box-shadow:none}
+  .razorpay-note{color:var(--muted);font-size:14px;line-height:1.55;margin:8px auto 2px}
   .pay-note{font-size:14.5px !important;margin-top:2px !important}
   .pay-divider{display:flex;align-items:center;gap:12px;max-width:520px;margin:16px auto 2px;
     color:var(--muted);font-size:14.5px;font-weight:700}
@@ -441,6 +448,7 @@
   html[data-currency="USD"] .pay-divider,
   html[data-currency="USD"] .qr-box,
   html[data-currency="USD"] .upi-btn,
+  html[data-currency="USD"] .razorpay-box,
   html[data-currency="USD"] .upi-id-note{display:none!important}
   @media (max-width:560px){.checkout-box{padding:22px 18px}.plan-tag{min-height:0}}
   /* Plans & Upgrade compare cards match the home pricing cards */
@@ -1284,11 +1292,11 @@
         <h3>Starter</h3>
         <p class="plan-tag">50,000 characters for regular videos and stories.</p>
         <div class="price-row"><span class="amt" id="payPriceStarter">$10</span><span class="per-month">/month</span></div>
-        <p class="price-inr">In India: <strong>₹800/month</strong> by UPI</p>
+        <p class="price-inr">In India: <strong>₹800/month</strong> by Razorpay / UPI</p>
         <ul class="plan-features">
           <li>50,000 characters of voice per month</li>
           <li>Every voice, emotion styles, MP3 saving</li>
-          <li class="pay-feature">Pay by PayPal or UPI scanner</li>
+          <li class="pay-feature">Pay by Razorpay, UPI or PayPal</li>
         </ul>
         <button type="button" class="select-plan-btn" data-select-btn="starter">Select This Plan</button>
       </div>
@@ -1298,7 +1306,7 @@
         <h3>Unlimited</h3>
         <p class="plan-tag">No limits at all.</p>
         <div class="price-row"><span class="amt" id="payPriceUnlimited">$20</span><span class="per-month">/month</span></div>
-        <p class="price-inr">In India: <strong>₹1,500/month</strong> by UPI</p>
+        <p class="price-inr">In India: <strong>₹1,500/month</strong> by Razorpay / UPI</p>
         <ul class="plan-features">
           <li>No character limit at all</li>
           <li>Even 1–1.5 hours of text works</li>
@@ -1331,7 +1339,7 @@
       <button type="button" class="payment-back" id="paymentBack">← Back to plans</button>
       <h2 id="paymentTitle" tabindex="-1">Payment</h2>
       <p class="payment-sub">You selected the <span class="payment-plan-name" id="paymentPlanName">Starter Plan</span>.
-         Complete your payment below — your plan turns on with the activation code after payment.</p>
+         Complete your payment below — Razorpay turns your plan on automatically. Direct UPI QR payment uses an activation code after payment.</p>
       <div class="currency-switch"><span>Prices in</span><span class="cur-btns" role="group" aria-label="Price currency">
         <button type="button" data-currency-btn="INR" aria-pressed="false">₹ INR</button>
         <button type="button" data-currency-btn="USD" aria-pressed="true">$ USD</button>
@@ -1340,6 +1348,10 @@
         <h3>Checkout</h3>
         <div class="selected-checkout" id="paymentSelectedCheckout" role="status" aria-live="polite"></div>
         <div class="checkout-panel" data-checkout-panel="starter">
+          <div class="razorpay-box">
+            <button type="button" class="razorpay-btn" data-razorpay-plan="starter">Pay ₹800 with Razorpay</button>
+            <p class="razorpay-note" data-razorpay-note>UPI, cards, netbanking &amp; wallets. Your plan activates automatically after payment.</p>
+          </div>
           <form class="paypal-form" data-plan="starter" action="https://www.paypal.com/cgi-bin/webscr" method="post">
             <input type="hidden" name="cmd" value="_xclick">
             <input type="hidden" name="business" class="pp-business" value="">
@@ -1356,12 +1368,16 @@
               <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $10 with PayPal</span>
             </button>
           </form>
-          <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
+          <div class="pay-divider">or pay directly by UPI scanner (manual activation)</div>
           <div class="qr-box" id="payPageQrStarter">The UPI scanner will appear here</div>
           <p class="upi-id-note" id="payPageUpiIdStarter"></p>
           <a class="upi-btn disabled" id="payPageUpiBtnStarter" href="#">Pay with UPI App</a>
         </div>
         <div class="checkout-panel" data-checkout-panel="unlimited" hidden>
+          <div class="razorpay-box">
+            <button type="button" class="razorpay-btn" data-razorpay-plan="unlimited">Pay ₹1,500 with Razorpay</button>
+            <p class="razorpay-note" data-razorpay-note>UPI, cards, netbanking &amp; wallets. Your plan activates automatically after payment.</p>
+          </div>
           <form class="paypal-form" data-plan="unlimited" action="https://www.paypal.com/cgi-bin/webscr" method="post">
             <input type="hidden" name="cmd" value="_xclick">
             <input type="hidden" name="business" class="pp-business" value="">
@@ -1378,7 +1394,7 @@
               <span class="pp">PayPal</span> <span class="paypal-btn-text">Pay $20 with PayPal</span>
             </button>
           </form>
-          <div class="pay-divider">or Google Pay / UPI scanner (India)</div>
+          <div class="pay-divider">or pay directly by UPI scanner (manual activation)</div>
           <div class="qr-box" id="payPageQrUnlimited">The UPI scanner will appear here</div>
           <p class="upi-id-note" id="payPageUpiIdUnlimited"></p>
           <a class="upi-btn disabled" id="payPageUpiBtnUnlimited" href="#">Pay with UPI App</a>
@@ -1389,8 +1405,8 @@
       </div>
       <ol class="steps">
         <li id="paymentStep1">Pay for your selected plan above.</li>
-        <li>Send the payment screenshot or PayPal transaction ID to our support team — you will receive your activation code.</li>
-        <li>Enter the code in Plans &amp; Upgrade and your plan turns on instantly.</li>
+        <li>Razorpay: nothing more to do — your plan turns on automatically. Direct UPI QR / PayPal: send the payment screenshot or transaction ID to our support team for your activation code.</li>
+        <li>With an activation code, enter it in Plans &amp; Upgrade and your plan turns on instantly.</li>
       </ol>
       <button type="button" class="payment-already" id="alreadyPaidBtn">Already paid? Enter your activation code</button>
     </div>
@@ -2152,6 +2168,157 @@
       });
     });
   });
+  // ---- Razorpay checkout (INR primary; UPI QR stays as manual fallback) ----
+  // Checkout.js is loaded lazily, only when the payment page opens.
+  var razorpayScriptPromise = null, razorpayAvailable = null;
+  function loadRazorpayCheckout(){
+    if (window.Razorpay) return Promise.resolve(true);
+    if (razorpayScriptPromise) return razorpayScriptPromise;
+    razorpayScriptPromise = new Promise(function(resolve){
+      var script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = function(){ resolve(!!window.Razorpay); };
+      script.onerror = function(){ razorpayScriptPromise = null; resolve(false); };
+      document.head.appendChild(script);
+    });
+    return razorpayScriptPromise;
+  }
+  function setRazorpayUnavailable(){
+    razorpayAvailable = false;
+    document.querySelectorAll("[data-razorpay-plan]").forEach(function(btn){
+      btn.disabled = true;
+      btn.textContent = "Razorpay is not available yet";
+    });
+    document.querySelectorAll("[data-razorpay-note]").forEach(function(note){
+      note.textContent = "Razorpay is not available yet — please pay with the UPI QR below. Your plan will be activated manually after payment.";
+    });
+  }
+  function prepareRazorpay(){
+    if (currencyMode !== "INR") return;
+    loadRazorpayCheckout();
+    if (razorpayAvailable !== null) return;
+    fetch("/api/health", {cache:"no-store"})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (d && d.razorpayConfigured === false) setRazorpayUnavailable();
+        else razorpayAvailable = true;
+      })
+      .catch(function(){ /* order endpoint still reports clearly */ });
+  }
+  function razorpayStatus(msg, kind){
+    var status = $("paymentStatus");
+    if (status){ status.textContent = msg; status.className = "pay-status" + (kind ? " " + kind : ""); }
+  }
+  function authHeaders(){
+    var token = "";
+    try { token = localStorage.getItem("aiVoiceToken") || ""; } catch(e){}
+    return {"Content-Type":"application/json",
+            "Authorization":"Bearer " + token};
+  }
+  function payWithRazorpay(plan, btn){
+    if (!currentUser){ pendingView = "plans"; showAuth("login"); return; }
+    var label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Opening Razorpay…";
+    razorpayStatus("Starting secure Razorpay payment for the " +
+      selectedPlanName(plan) + " (" + priceText(plan) + ")…", "");
+    function reset(){
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+    fetch("/api/payment/razorpay/order", {
+      method:"POST", headers:authHeaders(),
+      body:JSON.stringify({plan:plan})
+    }).then(function(r){
+      return r.json().then(function(d){ return {ok:r.ok, d:d}; });
+    }).then(function(res){
+      if (!res.ok){
+        if (res.d && res.d.code === "razorpay_unavailable") setRazorpayUnavailable();
+        else reset();
+        razorpayStatus((res.d && res.d.error) ||
+          "Could not start Razorpay payment. Please use the UPI QR below.", "err");
+        return null;
+      }
+      return loadRazorpayCheckout().then(function(loaded){
+        if (!loaded || !window.Razorpay){
+          reset();
+          razorpayStatus("Razorpay checkout could not load. Please check your internet, or pay with the UPI QR below.", "err");
+          return;
+        }
+        var order = res.d;
+        var rzp = new window.Razorpay({
+          key: order.keyId,
+          amount: order.amount,
+          currency: order.currency,
+          order_id: order.orderId,
+          name: order.name || "AI Voice",
+          description: order.description || selectedPlanName(plan),
+          prefill: order.prefill || {},
+          theme: {color:"#6d28d9"},
+          modal: {ondismiss:function(){
+            reset();
+            razorpayStatus("Payment cancelled — nothing was charged. You can try again, or pay with the UPI QR below.", "");
+          }},
+          handler: function(resp){
+            btn.textContent = "Confirming payment…";
+            razorpayStatus("Payment done — confirming and turning your plan on…", "");
+            fetch("/api/payment/razorpay/verify", {
+              method:"POST", headers:authHeaders(),
+              body:JSON.stringify({
+                razorpay_order_id: resp.razorpay_order_id,
+                razorpay_payment_id: resp.razorpay_payment_id,
+                razorpay_signature: resp.razorpay_signature
+              })
+            }).then(function(r){
+              return r.json().then(function(d){ return {ok:r.ok, d:d}; });
+            }).then(function(vres){
+              reset();
+              if (!vres.ok){
+                razorpayStatus((vres.d && vres.d.error) ||
+                  "Payment confirmation is delayed. Your plan will turn on automatically in a few minutes.", "err");
+                return;
+              }
+              currentPlan = vres.d.plan || plan;
+              if (currentUser){
+                currentUser.planUntil = vres.d.planUntil || currentUser.planUntil;
+                if (vres.d.user && typeof vres.d.user.charsLimit === "number")
+                  currentUser.charsLimit = vres.d.user.charsLimit;
+              }
+              try {
+                var saved = JSON.parse(localStorage.getItem("aiVoiceUser") || "{}");
+                saved.plan = currentPlan;
+                saved.planUntil = currentUser ? currentUser.planUntil : null;
+                localStorage.setItem("aiVoiceUser", JSON.stringify(saved));
+              } catch(e){}
+              updatePlan();
+              razorpayStatus("Payment successful ✅ Your " + planDisplayName() +
+                " is now active" +
+                (vres.d.planUntil
+                  ? " until " + new Date(vres.d.planUntil).toLocaleDateString("en-IN",
+                      {day:"numeric", month:"short", year:"numeric"}) : "") +
+                ". Go to Voice Generator and create your voice.", "ok");
+            }).catch(function(){
+              reset();
+              razorpayStatus("Payment confirmation is delayed. Your plan will turn on automatically in a few minutes — please refresh your dashboard.", "err");
+            });
+          }
+        });
+        rzp.on("payment.failed", function(resp){
+          reset();
+          razorpayStatus("Payment failed — nothing was charged. Please try again, or pay with the UPI QR below.", "err");
+        });
+        rzp.open();
+      });
+    }).catch(function(){
+      reset();
+      razorpayStatus("Could not start Razorpay payment. Please check your internet, or pay with the UPI QR below.", "err");
+    });
+  }
+  document.querySelectorAll("[data-razorpay-plan]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      payWithRazorpay(btn.getAttribute("data-razorpay-plan"), btn);
+    });
+  });
   // ---- Pricing currency by country: India = ₹ + UPI, else $ + PayPal ----
   var currencyMode = document.documentElement.getAttribute("data-currency") === "INR"
     ? "INR" : "USD";
@@ -2188,24 +2355,24 @@
       var card = el.closest("[data-select-plan]");
       var plan = card ? card.getAttribute("data-select-plan") : "";
       el.textContent = plan === "free" ? "Free forever"
-        : inr ? "Pay securely with UPI" : "Pay securely with PayPal";
+        : inr ? "Pay securely with Razorpay / UPI" : "Pay securely with PayPal";
     });
     document.querySelectorAll(".pay-feature").forEach(function(el){
-      el.textContent = inr ? "Pay securely with UPI" : "Pay securely with PayPal";
+      el.textContent = inr ? "Pay securely with Razorpay / UPI" : "Pay securely with PayPal";
     });
     document.querySelectorAll(".checkout-box > .checkout-secure").forEach(function(el){
       el.textContent = inr
-        ? "Scan the UPI QR code or tap Pay with UPI App — the exact amount is already filled in."
+        ? "Pay with Razorpay for automatic activation, or scan the UPI QR code below (manual activation) — the exact amount is already filled in."
         : "Secure checkout with PayPal in US dollars.";
     });
     if ($("plansSub")) $("plansSub").textContent = inr
-      ? "Choose a plan and press Select — the payment page opens with UPI."
+      ? "Choose a plan and press Select — the payment page opens with Razorpay / UPI."
       : "Choose a plan and press Select — the payment page opens with PayPal.";
     if ($("payNote")) $("payNote").textContent = inr
-      ? "Prices are in Indian rupees (₹800 / ₹1,500). Pay with any UPI app — Google Pay, PhonePe or Paytm."
+      ? "Prices are in Indian rupees (₹800 / ₹1,500). Pay with Razorpay (automatic activation) or any UPI app — Google Pay, PhonePe or Paytm."
       : "Prices are in US dollars ($10 / $20). Pay securely with PayPal from anywhere in the world.";
     if ($("payStep1")) $("payStep1").textContent = inr
-      ? "On the payment page, scan the QR code for your selected plan, or tap Pay with UPI App."
+      ? "On the payment page, pay with Razorpay for automatic activation, or scan the UPI QR code for your selected plan."
       : "On the payment page, tap the PayPal button for your selected plan and complete the payment.";
     if ($("statPrice")) $("statPrice").textContent =
       priceText("starter") + " / " + priceText("unlimited");
@@ -2253,7 +2420,7 @@
       : "Selected: <strong>" + selectedPlanName(plan) + " — " +
         priceText(plan) + "/month</strong>. " +
         (currencyMode === "INR"
-          ? "Pay with UPI (" + priceText(plan) + ")."
+          ? "Pay with Razorpay (" + priceText(plan) + ") — automatic activation."
           : "Pay with PayPal (" + priceText(plan) + ").");
     ["paymentSelectedCheckout"].forEach(function(id){
       if ($(id)) $(id).innerHTML = summary;
@@ -2408,6 +2575,7 @@
     if (!currentUser){ pendingView = "plans"; showAuth("login"); return; }
     selectPlan(plan);
     showDash("payment");
+    if (typeof prepareRazorpay === "function") prepareRazorpay();
     setTimeout(function(){ $("paymentTitle").focus({preventScroll:true}); }, 60);
   }
   document.querySelectorAll("[data-select-btn]").forEach(function(btn){
